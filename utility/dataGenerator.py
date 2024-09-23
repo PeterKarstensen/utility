@@ -4,11 +4,10 @@ from numpy import matlib
 from copy import deepcopy
 
 
-from utility.Structs import GaussianParam, GroundTruth, ObjectData, SensorParam, ExtendRandomMatrixObjectData
-from utility.geometry import wrappingPi
-from models.motionModels import MotionModel
-from models.measModels import MeasModel
-from agent.sensors.base import Sensor
+from utility.utility.Structs import GaussianParam, GroundTruth, ObjectData, SensorParam, ExtendRandomMatrixObjectData
+from utility.utility.geometry import wrappingPi
+from utility.models.motionModels import MotionModel
+from utility.models.measModels import MeasModel
 
     
 def objectDataGenerator(ground_truth: GroundTruth, inputs: List[np.ndarray[float, float]], motion_model: MotionModel,
@@ -40,17 +39,17 @@ def measDataGenerator(object_data: ObjectData, sen_par: SensorParam, meas_model:
     nz = meas_model.nz
     meas_data = list()
     for k in range(0, object_data.K):
-        N_c = RNG.poisson(sen_par._lambda_c)
+        N_c = RNG.poisson(sen_par.lambda_c)
         if object_data.N[k] > 0:
-            idx: np.ndarray = RNG.uniform(size=object_data.N[k]) <= sen_par._P_D
+            idx: np.ndarray = RNG.uniform(size=object_data.N[k]) <= sen_par.P_D
         else:
             idx = np.zeros(0, dtype=bool)
         idx_no = np.sum(idx)
         meas_data_tmp = np.zeros((nz, idx_no+N_c))
         noise = RNG.multivariate_normal(np.zeros(nz), meas_model.R, idx_no).T
         meas_data_tmp[:,:idx_no] = meas_model.h(object_data.states[k,:,idx].T, np.array([])) + noise
-        meas_data_tmp[:,idx_no:] = matlib.repmat(np.expand_dims(sen_par._sensor_plane[:,0], axis=1), 1, N_c) + \
-                                np.diag(2*sen_par._sensor_plane[:,2]) @ RNG.uniform(size=[nz, N_c])
+        meas_data_tmp[:,idx_no:] = matlib.repmat(np.expand_dims(sen_par.range_c[0,:], axis=1), 1, N_c) + \
+                                np.diag(2*sen_par.range_c[1,:]) @ RNG.uniform(size=[nz, N_c])
         meas_data.append(meas_data_tmp)
     
     return meas_data
@@ -63,7 +62,7 @@ def extendedObjRandMatMeasDataGen(object_data: ExtendRandomMatrixObjectData, sen
     meas_data = list()
     for k in range(0, object_data.object_data.K):
         # First, determine number of clutter measurements
-        N_c = RNG.poisson(sen_par._lambda_c)
+        N_c = RNG.poisson(sen_par.lambda_c)
         #TODO: The missed detection should be applied to the complete object and not on the single measurements
         if object_data.object_data.N[k] > 0:
             # For each target, determine the number of measurement it should generate
@@ -73,7 +72,7 @@ def extendedObjRandMatMeasDataGen(object_data: ExtendRandomMatrixObjectData, sen
             meas_det[:] = np.nan
             # Determine which measurement is detected (should be moved, see TODO above)
             for j in range(object_data.object_data.N[k]):
-                idx = RNG.uniform(size=meas_points_tot[j]) <= sen_par._P_D
+                idx = RNG.uniform(size=meas_points_tot[j]) <= sen_par.P_D
                 meas_det[j,:meas_points_tot[j]] = idx
             # Total number of measurements
             meas_points = np.nansum(meas_det, axis=1, dtype=int)
@@ -103,13 +102,13 @@ def extendedObjRandMatMeasDataGen(object_data: ExtendRandomMatrixObjectData, sen
                 # Increment pointers
                 tail += meas_points[entry]
                 entry += 1
-            meas_data_tmp[:,idx_no:] = matlib.repmat(np.expand_dims(sen_par._sensor_plane[:,0], axis=1), 1, N_c) + \
-                                    np.diag(2*sen_par._sensor_plane[:,2]) @ RNG.uniform(size=[nz, N_c])
+            meas_data_tmp[:,idx_no:] = matlib.repmat(np.expand_dims(sen_par.range_c[0,:], axis=1), 1, N_c) + \
+                                    np.diag(2*sen_par.range_c[1,:]) @ RNG.uniform(size=[nz, N_c])
             meas_data.append(meas_data_tmp)
         else:
             meas_data_tmp = np.zeros((nz, N_c))
-            meas_data_tmp = matlib.repmat(np.expand_dims(sen_par._sensor_plane[:,0], axis=1), 1, N_c) + \
-                                    np.diag(2*sen_par._sensor_plane[:,2]) @ RNG.uniform(size=[nz, N_c])
+            meas_data_tmp = matlib.repmat(np.expand_dims(sen_par.range_c[0,:], axis=1), 1, N_c) + \
+                                    np.diag(2*sen_par.range_c[1,:]) @ RNG.uniform(size=[nz, N_c])
             meas_data.append(meas_data_tmp)
     
     return meas_data

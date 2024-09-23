@@ -4,7 +4,7 @@ import numpy as np
 from scipy.sparse import bsr_matrix
 import scipy
 
-from utility.BFMSpathwrap import BFMSpathwrap
+from utility.utility.BFMSpathwrap import BFMSpathwrap
 
 
 def kShortestPath_any(netCostMatrix, source, destination, k_paths):

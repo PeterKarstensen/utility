@@ -1,6 +1,6 @@
 import numpy as np
 
-from utility.Structs import GaussianParam, ObjectData
+from utility.utility.Structs import GaussianParam, ObjectData
 
 def convertStateSpace(object_data_old: ObjectData, old_state_signature: np.ndarray[str, str],
                       new_state_signature: np.ndarray[str, str]) -> ObjectData:

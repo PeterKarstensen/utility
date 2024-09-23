@@ -1,8 +1,8 @@
 from typing import Tuple, Any
 import numpy as np
 
-from utility.density import GaussianDensity
-from utility.Structs import GaussianParam
+from utility.utility.density import GaussianDensity
+from utility.utility.Structs import GaussianParam
 
 
 class HypothesisReduction:

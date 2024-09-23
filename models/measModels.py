@@ -9,10 +9,10 @@ from scipy.stats import chi2
 from scipy.stats import multivariate_normal
 from scipy.linalg import block_diag, sqrtm
 
-from utility.finiteDifference import JacobianFD
-from utility.geometry import wrappingPi
-from utility.Structs import GaussianParam
-from utility.geometry import wrappingPi, subtractState
+from utility.utility.finiteDifference import JacobianFD
+from utility.utility.geometry import wrappingPi
+from utility.utility.Structs import GaussianParam
+from utility.utility.geometry import wrappingPi, subtractState
 # from utility.density import GaussianDensity, normalizeLogWeights
 
 

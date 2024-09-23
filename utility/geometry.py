@@ -1,8 +1,6 @@
 import numpy as np
 from numpy import cos, sin, arctan2
 
-from utility.Structs import GaussianParam
-
 FOURPOLYGON = 4
 
 def ROTM(angles: np.ndarray[float, float]) -> np.array:
@@ -132,7 +130,7 @@ def insidePie(angles: np.ndarray, range: float, origo: np.ndarray, p: np.ndarray
     return False
     
     
-def inFoV(descriptor: str, p: GaussianParam, *args):
+def inFoV(descriptor: str, p: np.ndarray, *args):
     if descriptor == "Cartesian":
         polygon = args[0]
         return insidePolygon(polygon, p)

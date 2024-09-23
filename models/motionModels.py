@@ -5,8 +5,8 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.signal import cont2discrete
 
-from utility.geometry import ROTM, ROTMQuaternion, rotationalVelocityTransformQuaternions, rotationalVelocityTransformZYX
-from utility.finiteDifference import JacobianFD
+from utility.utility.geometry import ROTM, ROTMQuaternion, rotationalVelocityTransformQuaternions, rotationalVelocityTransformZYX
+from utility.utility.finiteDifference import JacobianFD
 
 ### FLOATINGPLATFORM DEFINES ###
 FLOATING_PLATFORM_INPUT_DIM = 4

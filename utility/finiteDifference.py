@@ -2,7 +2,7 @@ from typing import Tuple, List
 
 import numpy as np
 
-from utility.geometry import subtractState
+from utility.utility.geometry import subtractState
 
 def JacobianFD(f: callable, f_eval: np.ndarray, x: np.ndarray, u: np.ndarray,
                rad_sel: np.ndarray, *args: List) -> Tuple[np.ndarray]:

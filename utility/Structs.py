@@ -422,7 +422,7 @@ class SensorParam:
         self.P_MD = 1 - self.P_D
         s1, _ = np.shape(self.range_c)
         if s1 > 1:
-            V = (self.range_c[0, 1] - self.range_c[0, 0])*(self.range_c[1, 1] - self.range_c[1, 0])
+            V = (self.range_c[0, 0] - self.range_c[1, 0])**2
         else:
             V = self.range_c[0, 1] - self.range_c[0, 0]
         self.pdf_c = 1/V

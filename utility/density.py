@@ -6,11 +6,11 @@ from scipy.linalg import block_diag
 import scipy.special as sc
 import scipy.linalg as scp_l
 
-from utility.Structs import GaussianParam, PPP, FUSION, ORIGIN, GGIWParam
-from utility.normalizeLogWeights import normalizeLogWeights
-from utility.geometry import wrappingPi, subtractState
-from models.motionModels import MotionModel
-from models.measModels import MeasModel, Measurement
+from utility.utility.Structs import GaussianParam, PPP, FUSION, ORIGIN, GGIWParam
+from utility.utility.normalizeLogWeights import normalizeLogWeights
+from utility.utility.geometry import wrappingPi, subtractState
+from utility.models.motionModels import MotionModel
+from utility.models.measModels import MeasModel, Measurement
 
 
 class GaussianDensity:
