@@ -280,7 +280,7 @@ class GaussianDensity:
         # Handle states with radians as units
         if correct:
             x_diff = subtractState(s0.x, s1.x, rad_sel)
-            temp_P = (s0.P + s1.P)/2
+            temp_P = s0.P + s1.P
             val = (np.transpose(x_diff.T[:,:,None], axes=(0,2,1)) @ (np.linalg.inv(temp_P) @ x_diff.T[:,:,None])).flatten()
             return val, x_diff, temp_P
         else:
