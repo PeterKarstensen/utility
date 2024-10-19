@@ -227,7 +227,7 @@ class ConstantVelocity(MotionModel):
         return self._rad_sel
     
     def linearize(self, x: np.ndarray, u: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        _, n = x.shape
+        n, _, _ = x.shape
         F_return = np.tile(self._F_m, (n, 1, 1))
         return F_return, self._B_m, self._B_m, F_return, self._B_m,  self._B_m
         

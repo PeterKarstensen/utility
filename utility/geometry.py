@@ -151,19 +151,19 @@ def wrappingPi(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     Returns:
         np.ndarray: Difference of vector
     """
-    nx, n = x.shape
+    n, nx, _ = x.shape
     if x.size:
         return ((x - y + np.pi) % (2*np.pi)) - np.pi
     else:
-        return np.zeros(shape=(nx, n), dtype=x.dtype)
+        return np.zeros(shape=(n, nx, 1), dtype=x.dtype)
     
 def subtractState(s0x: np.ndarray, s1x: np.ndarray, rad_sel: np.ndarray) -> np.ndarray:
     # Handle states with radians as units
-    nx, n = s0x.shape
-    x_diff = np.zeros((nx, n))
+    n, nx, _ = s0x.shape
+    x_diff = np.zeros((n, nx, 1))
     # Radian subtraction
-    x_diff[rad_sel,:] = wrappingPi(s0x[rad_sel,:], s1x[rad_sel,:])
+    x_diff[:,rad_sel] = wrappingPi(s0x[:,rad_sel], s1x[:,rad_sel])
     # Other states; normal subtraction
-    x_diff[~rad_sel] = s0x[~rad_sel,:] - s1x[~rad_sel,:]
+    x_diff[:,~rad_sel] = s0x[:,~rad_sel] - s1x[:,~rad_sel]
     return x_diff
     

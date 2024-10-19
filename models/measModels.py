@@ -223,7 +223,7 @@ class ConstantVelocityObs(MeasModel):
         Returns:
             np.ndarray: Returns the system matrix and input matrix in both continuous and discrete time
         """
-        nx, n = x.shape
+        n, nx, _ = x.shape
         return np.tile(self._H_m, (n,1,1)), np.array([])
     
     # def H(self, state: State) -> np.array:

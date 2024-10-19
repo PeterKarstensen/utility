@@ -13,7 +13,7 @@ from utility.models.measModels import MeasModel
 def objectDataGenerator(ground_truth: GroundTruth, inputs: List[np.ndarray[float, float]], motion_model: MotionModel,
                         RNG: np.random.Generator, noisy: bool = True) -> ObjectData:
     
-    object_data = ObjectData(ground_truth.K, np.zeros((ground_truth.K, ground_truth.nx, ground_truth.nbirths)), np.zeros((ground_truth.K, ground_truth.nbirths), dtype=int), np.zeros(ground_truth.K, dtype=int))
+    object_data = ObjectData(ground_truth.K, np.zeros((ground_truth.nbirths, ground_truth.nx, ground_truth.K)), np.zeros((ground_truth.K, ground_truth.nbirths), dtype=int), np.zeros(ground_truth.K, dtype=int))
     start = np.zeros(ground_truth.nbirths, dtype=bool)
     for k in range(0, ground_truth.K):
         for i in range(ground_truth.nbirths):
@@ -21,12 +21,12 @@ def objectDataGenerator(ground_truth: GroundTruth, inputs: List[np.ndarray[float
             if ground_truth.tbirth[i] <= k and ground_truth.tdeath[i] <= ground_truth.K:
                 if not start[i]:
                     start[i] = True
-                    object_data.states[k,:,i] = ground_truth.xstart[:,i]
+                    object_data.states[i,:,k] = ground_truth.xstart[i,:].flatten()
                 else:
                     if noisy:
-                        object_data.states[k,:,i] = RNG.multivariate_normal(motion_model.f(object_data.states[k-1,:,i], inputs[i][:,k,None]), motion_model.Q).T
+                        object_data.states[i,:,k] = RNG.multivariate_normal(motion_model.f(object_data.states[i,:,k-1], inputs[i][:,k,None]), motion_model.Q).T
                     else:
-                        object_data.states[k,:,i] = motion_model.f(object_data.states[k-1,:,i,None], inputs[i][:,k,None]).flatten()
+                        object_data.states[i,:,k] = motion_model.f(object_data.states[i,:,k-1,None], inputs[i][:,k,None]).flatten()
                 object_data.N[k] += 1
                 object_data.idx[k,entry] = i
                 entry += 1
@@ -45,11 +45,11 @@ def measDataGenerator(object_data: ObjectData, sen_par: SensorParam, meas_model:
         else:
             idx = np.zeros(0, dtype=bool)
         idx_no = np.sum(idx)
-        meas_data_tmp = np.zeros((nz, idx_no+N_c))
-        noise = RNG.multivariate_normal(np.zeros(nz), meas_model.R, idx_no).T
-        meas_data_tmp[:,:idx_no] = meas_model.h(object_data.states[k,:,idx].T, np.array([])) + noise
-        meas_data_tmp[:,idx_no:] = matlib.repmat(np.expand_dims(sen_par.range_c[0,:], axis=1), 1, N_c) + \
-                                np.diag(2*sen_par.range_c[1,:]) @ RNG.uniform(size=[nz, N_c])
+        meas_data_tmp = np.zeros((idx_no+N_c, nz, 1))
+        noise = np.transpose(RNG.multivariate_normal(np.zeros(nz), meas_model.R, size=[idx_no,1]), axes=[0,2,1])
+        meas_data_tmp[:idx_no,:] = meas_model.h(object_data.states[idx,:,k,None], np.array([])) + noise
+        meas_data_tmp[idx_no:,:] = np.repeat(sen_par.range_c[None,0,:,None], N_c, axis=0) + \
+                                np.diag(2*sen_par.range_c[1,:]) @ RNG.uniform(size=[N_c,nz,1])
         meas_data.append(meas_data_tmp)
     
     return meas_data

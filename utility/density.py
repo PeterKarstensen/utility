@@ -116,7 +116,7 @@ class GaussianDensity:
         # Handle states with radians as units
         r_sel = meas_model.radian_sel
         z_diff = subtractState(meas, z_pred, r_sel)
-        x_upd = state_pred.x + (K @ z_diff.T[:,:,None])[:,:,0].T
+        x_upd = state_pred.x + K @ z_diff
         P_upd = (np.eye(state_pred.nx) - K @ H) @ state_pred.P
         # P_upd = (P_upd + P_upd.T)/2
         
@@ -150,15 +150,15 @@ class GaussianDensity:
             for idx, origin in enumerate(meas.origin):
                 pred_likeli[idx] = np.log(multivariate_normal.pdf(x=meas.z[:,idx].T, mean=z_pred[origin], cov=S[origin])) 
         else:
-            nz, n = z_pred.shape
+            n,nz,_ = z_pred.shape
             _, u_idx, cnt = np.unique(idx, return_index=True, return_counts=True)
             pred_likeli = np.zeros(n)
             for i in range(len(u_idx)):
-                z_diff = np.zeros((nz, cnt[i]))
-                z_diff[rad_sel,:] = wrappingPi(meas[rad_sel,u_idx[i]:u_idx[i]+cnt[i]], z_pred[None,rad_sel,u_idx[i]])
+                z_diff = np.zeros((cnt[i], nz, 1))
+                z_diff[:,rad_sel] = wrappingPi(meas[u_idx[i]:u_idx[i]+cnt[i],rad_sel], z_pred[u_idx[i],rad_sel])
                 # Other states; normal subtraction
-                z_diff[~rad_sel] = meas[~rad_sel,u_idx[i]:u_idx[i]+cnt[i]] - z_pred[~rad_sel,u_idx[i],None]
-                pred_likeli[u_idx[i]:u_idx[i]+cnt[i]] = np.log(multivariate_normal.pdf(x=z_diff.T, mean=np.zeros(nz), cov=S[u_idx[i],:,:])) 
+                z_diff[:,~rad_sel] = meas[u_idx[i]:u_idx[i]+cnt[i],~rad_sel] - z_pred[u_idx[i],~rad_sel]
+                pred_likeli[u_idx[i]:u_idx[i]+cnt[i]] = np.log(multivariate_normal.pdf(x=z_diff.squeeze(), mean=np.zeros(nz), cov=S[u_idx[i],:,:])) 
         return pred_likeli
         
     @staticmethod
@@ -185,13 +185,13 @@ class GaussianDensity:
             origin = meas.origin[meas_in_gate]
             z_in_gate = Measurement(z_in_gate, origin)
         else:
-            _, n_meas = meas.shape
+            n_meas, _, _ = meas.shape
             r_sel = meas_model.radian_sel
             z_diff = subtractState(meas, z_pred, r_sel)
             # All an effort to convert z_diff to have the correct dimensions according to S_inv \in [n, nz, nz], where z_diff \in [nz, n]
-            d_squared = (np.transpose(z_diff.T[:,:,None], axes=(0,2,1)) @ (S_inv @ z_diff.T[:,:,None])).flatten()
+            d_squared = (np.transpose(z_diff, axes=(0,2,1)) @ (S_inv @ z_diff)).flatten()
             meas_in_gate = d_squared <= gating_size
-            z_in_gate = meas[:, meas_in_gate]
+            z_in_gate = meas[meas_in_gate,:]
             # for i in range(n_meas):
             #     # Handle states with radians as units
             #     r_sel = meas_model.radian_sel
@@ -212,9 +212,9 @@ class GaussianDensity:
         
         w_dec = np.exp(w)
         w_dec_sum = np.sum(w_dec)
-        x = (np.sum(w_dec*states.x, axis=1)/w_dec_sum)[:,None]
+        x = (np.sum(w_dec[:,None,None]*states.x, axis=0,keepdims=True)/w_dec_sum)
         temp = x - states.x
-        P = (np.sum(w_dec[:,None,None]*(states.P + temp @ temp.T), axis=0)/w_dec_sum)[None,:,:]
+        P = np.sum(w_dec[:,None,None]*(states.P + temp @ np.transpose(temp, axes=[0,2,1])),axis=0)/w_dec_sum
         state = GaussianParam(x, P)
         for i in range(w_len):
             state.appendOptionalInfo(states[i].opt_info)

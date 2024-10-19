@@ -34,11 +34,11 @@ class GaussianParam:
     
     @property
     def n(self):
-        return self.x.shape[1]
+        return self.x.shape[0]
     
     @property
     def nx(self):
-        return self.x.shape[0]
+        return self.x.shape[1]
     
     def __add__(self, other: "GaussianParam"):
         return GaussianParam(self.x + other.x, self.P + other.P)
@@ -48,23 +48,23 @@ class GaussianParam:
     
     def __getitem__(self, _slice):
         if type(_slice) == int or type(_slice) == np.int64:
-            x = self.x[:,_slice, None]
+            x = self.x[_slice, :]
             P = self.P[None, _slice, :, :]
             opt_info = [self.opt_info[_slice]]
             n = 1
         else:
-            x = self.x[:,_slice]
+            x = self.x[_slice,:]
             P = self.P[_slice, :, :]
-            _, n = x.shape
+            n,_,_ = x.shape
             opt_info = np.array(self.opt_info, dtype=object)[_slice].tolist()
         return GaussianParam(x, P, opt_info)
     
     def __setitem__(self, _slice, other: "GaussianParam"):
         if type(_slice) == int or type(_slice) == np.int64:
-            self.x[:,_slice] = other.x.flatten()
-            self.P[_slice,:] = other.P
+            self.x[_slice,:] = other.x
+            self.P[_slice,:,:] = other.P
         else:
-            self.x[:,_slice] = other.x
+            self.x[_slice,:] = other.x
             self.P[_slice,:,:] = other.P
     
     def dist(self, other: "GaussianParam", dims: np.ndarray = None):
@@ -154,7 +154,7 @@ class GaussianParam:
                 self.opt_info[idx][key] = item
             
     def extend(self, other: "GaussianParam") -> None:
-        self.x = np.concatenate((self.x, other.x), axis=1)
+        self.x = np.concatenate((self.x, other.x), axis=0)
         self.P = np.concatenate((self.P, other.P))
         self.opt_info = self.opt_info + other.opt_info
         
