@@ -120,7 +120,7 @@ def insidePolygon(polygon: np.ndarray, p: np.ndarray) -> bool:
     
 def insidePie(angles: np.ndarray, range: float, origo: np.ndarray, p: np.ndarray):
     if np.linalg.norm([p - origo]) <= range: #TODO:  Make more general
-        angle = arctan2(p[1,:] - origo[1], p[0,:] - origo[0])
+        angle = arctan2(p[:,1] - origo[:,1], p[:,0] - origo[:,0])
         complete_observation: bool = np.abs(angles[1] - angles[0]) == 2*np.pi
         if not complete_observation:
             if angles[0] >= angle and angle >= angles[1]:

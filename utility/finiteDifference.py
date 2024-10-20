@@ -30,30 +30,30 @@ def JacobianFD(f: callable, f_eval: np.ndarray, x: np.ndarray, u: np.ndarray,
     """
     # Prepare smallest step, determine sizes and initialize Jacobians
     pert = np.sqrt(np.finfo(np.float64).eps)
-    nx, n = x.shape
+    n, nx, _ = x.shape
     nu, _ = u.shape
-    nf, _ = f_eval.shape
+    _, nf, _ = f_eval.shape
     A = np.zeros((n, nf, nx))
     B = np.zeros((n, nf, nu))
     # Determine entries of A
     for i in range(nx):
         temp = np.ones((n, 2))
-        temp[:,1] = np.abs(x[i,:])
-        h = pert*np.max(temp, axis=1)
+        temp[:,1] = np.abs(x[:,i,0])
+        h = (pert*np.max(temp, axis=1))[:,None]
         xh = np.copy(x)
-        xh[i,:] = xh[i,:] + h
-        h = xh[i,:] - x[i,:]
+        xh[:,i] = xh[:,i] + h
+        h = xh[:,i] - x[:,i]
         f_h_x = f(xh, u, *args)
-        f_diff = subtractState(f_h_x, f_eval, rad_sel).T
-        A[:, :, i] = f_diff/h[:,None]
+        f_diff = subtractState(f_h_x, f_eval, rad_sel)
+        A[:, :, i] = np.squeeze(f_diff/h[:,None], axis=2)
     # Determine entries of B  
     for j in range(nu):
         temp = np.ones((n, 2))
-        temp[:,1] = np.abs(u[j,:])
+        temp[:,1] = np.abs(u[:,j])
         h = pert*np.max(temp, axis=1)
         uh = np.copy(u)
-        uh[j,:] = uh[j,:] + h
-        h = uh[j,:] - u[j,:]
+        uh[:,j] = uh[:,j] + h
+        h = uh[:,j] - u[:,j]
         f_h_u = f(x, uh, *args)
         f_diff = subtractState(f_h_u, f_eval, rad_sel)
         B[:, :, j] = f_diff/h

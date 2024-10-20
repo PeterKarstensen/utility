@@ -315,16 +315,16 @@ class TurnModel(MotionModel):
         # x[4] + T * u[1]
         d = u[self._nu:,:]
         u = u[:self._nu,:]
-        temp0 = self._T*x[2,:]
+        temp0 = self._T*x[:,2]
         temp1 = self._T*d[0,:]
         d1 = d[1,:]
-        x3 = x[3,:]
-        x_out = np.zeros((5, x.shape[1]))
-        x_out[0,:] = x[0,:] + temp0*np.cos(x3) + temp1*np.cos(d1)
-        x_out[1,:] = x[1,:] + temp0*np.sin(x3) + temp1*np.sin(d1)
-        x_out[2,:] = x[2,:]
-        x_out[3,:] = x[3,:] + self._T*x[4,:]
-        x_out[4,:] = x[4,:]
+        x3 = x[:,3]
+        x_out = np.zeros(x.shape)
+        x_out[:,0] = x[:,0] + temp0*np.cos(x3) + temp1*np.cos(d1)
+        x_out[:,1] = x[:,1] + temp0*np.sin(x3) + temp1*np.sin(d1)
+        x_out[:,2] = x[:,2]
+        x_out[:,3] = x[:,3] + self._T*x[:,4]
+        x_out[:,4] = x[:,4]
         return x_out + self._G @ u
          
     def F(self, x: np.ndarray) -> np.array:
@@ -334,10 +334,10 @@ class TurnModel(MotionModel):
         #  [0, 0, 1,                       0,                             0      ],
         #  [0, 0, 0,                       1,                             self._T],
         #  [0, 0, 0,                       0,                             1      ]
-        nx, n = x.shape
+        n, nx, _ = x.shape
         F = np.zeros((n, nx, nx))
-        temp_02_13 = self._T * np.cos(x[3,:])
-        temp_12_03 = self._T * np.sin(x[3,:])
+        temp_02_13 = np.squeeze(self._T * np.cos(x[:,3]))
+        temp_12_03 = np.squeeze(self._T * np.sin(x[:,3]))
         F[:,0,0] = np.ones(n)
         F[:,1,1] = np.ones(n)
         F[:,2,2] = np.ones(n)
@@ -345,8 +345,8 @@ class TurnModel(MotionModel):
         F[:,4,4] = np.ones(n)
         F[:,0,2] = temp_02_13
         F[:,1,2] = temp_12_03
-        F[:,0,3] = -x[2,:]*temp_12_03
-        F[:,1,3] = x[2,:]*temp_02_13
+        F[:,0,3] = np.squeeze(-x[:,2])*temp_12_03
+        F[:,1,3] = np.squeeze(x[:,2])*temp_02_13
         F[:,3,4] = self._T
         return F
     

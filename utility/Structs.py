@@ -48,7 +48,7 @@ class GaussianParam:
     
     def __getitem__(self, _slice):
         if type(_slice) == int or type(_slice) == np.int64:
-            x = self.x[_slice, :]
+            x = self.x[None,_slice, :]
             P = self.P[None, _slice, :, :]
             opt_info = [self.opt_info[_slice]]
             n = 1
@@ -159,12 +159,12 @@ class GaussianParam:
         self.opt_info = self.opt_info + other.opt_info
         
     def extendByElement(self, x: np.ndarray, P: np.ndarray, opt_info: List) -> None:
-        self.x = np.concatenate((self.x, x), axis=1)
+        self.x = np.concatenate((self.x, x), axis=0)
         self.P = np.concatenate((self.P, P))
         self.opt_info = self.opt_info + opt_info
         
     def delete(self, idx: np.ndarray):
-        self.x = np.delete(self.x, idx, axis=1)
+        self.x = np.delete(self.x, idx, axis=0)
         self.P = np.delete(self.P, idx, axis=0)
         self.opt_info = np.delete(self.opt_info, idx).tolist()
 

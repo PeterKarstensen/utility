@@ -214,7 +214,7 @@ class GaussianDensity:
         w_dec_sum = np.sum(w_dec)
         x = (np.sum(w_dec[:,None,None]*states.x, axis=0,keepdims=True)/w_dec_sum)
         temp = x - states.x
-        P = np.sum(w_dec[:,None,None]*(states.P + temp @ np.transpose(temp, axes=[0,2,1])),axis=0)/w_dec_sum
+        P = np.sum(w_dec[:,None,None]*(states.P + temp @ np.transpose(temp, axes=[0,2,1])),axis=0, keepdims=True)/w_dec_sum
         state = GaussianParam(x, P)
         for i in range(w_len):
             state.appendOptionalInfo(states[i].opt_info)
@@ -281,7 +281,7 @@ class GaussianDensity:
         if correct:
             x_diff = subtractState(s0.x, s1.x, rad_sel)
             temp_P = s0.P + s1.P
-            val = (np.transpose(x_diff.T[:,:,None], axes=(0,2,1)) @ (np.linalg.inv(temp_P) @ x_diff.T[:,:,None])).flatten()
+            val = (np.transpose(x_diff, axes=(0,2,1)) @ np.linalg.inv(temp_P) @ x_diff).flatten()
             return val, x_diff, temp_P
         else:
             x_diff = subtractState(s0.x, s1.x, rad_sel)

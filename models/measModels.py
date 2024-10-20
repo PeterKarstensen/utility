@@ -1692,20 +1692,19 @@ class EgoRangeBearing(MeasModel):
         return self._under_determined
     
     def h(self, x: np.ndarray, u: np.ndarray, lm: np.array) -> np.ndarray:
-        x_coord = x[self._get_coordinates]
-        x_head = x[self._get_heading]
-        return np.array([self.rangeMeas(x_coord, lm),
-                         self.bearingMeas(x_coord, x_head, lm)])
+        x_coord = x[:,self._get_coordinates]
+        x_head = x[:,self._get_heading]
+        return np.concatenate((self.rangeMeas(x_coord, lm),self.bearingMeas(x_coord, x_head, lm)),axis=1)
         
     def linearize(self, x: np.ndarray, u: np.ndarray, lm: np.ndarray ) -> Tuple[np.ndarray, np.ndarray]:
         return super().linearize(x, u, lm)
 
     def rangeMeas(self, x: np.ndarray, lm: np.ndarray) -> np.ndarray:
-        return np.linalg.norm(x - lm, axis=0, keepdims=True).flatten()
+        return np.linalg.norm(x - lm, axis=1, keepdims=True)
     
     def bearingMeas(self, x_pos: np.ndarray, x_head: float, lm: np.ndarray) -> np.ndarray:
         diff = lm - x_pos
-        return (wrappingPi(np.arctan2(diff[1,:], diff[0,:])[None,:], 0)).flatten()
+        return (wrappingPi(np.arctan2(diff[:,1,None], diff[:,0,None]), 0))
     
     
     
