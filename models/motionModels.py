@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.signal import cont2discrete
+import casadi as cs
 
 from utility.utility.geometry import ROTM, ROTMQuaternion, rotationalVelocityTransformQuaternions, rotationalVelocityTransformZYX
 from utility.utility.finiteDifference import JacobianFD
@@ -326,6 +327,15 @@ class TurnModel(MotionModel):
         x_out[:,3] = x[:,3] + self._T*x[:,4]
         x_out[:,4] = x[:,4]
         return x_out + self._G @ u
+    
+    def f_ode(self, xk: cs.MX, u: cs.MX, *args):
+        x_diff_temp = [0]*xk.shape[0]
+        x_diff_temp[0] = xk[2]*cs.cos(xk[3])
+        x_diff_temp[1] = xk[2]*cs.sin(xk[3])
+        x_diff_temp[2] = u[0]
+        x_diff_temp[3] = xk[4]
+        x_diff_temp[4] = u[1]
+        return xk + self._T*cs.vertcat(*x_diff_temp)
          
     def F(self, x: np.ndarray) -> np.array:
         # Following structure
