@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.signal import cont2discrete
+from scipy.linalg import expm
 import casadi as cs
 
 from utility.utility.geometry import ROTM, ROTMQuaternion, rotationalVelocityTransformQuaternions, rotationalVelocityTransformZYX
@@ -34,6 +35,20 @@ CONSTANT_VELOCITY_3D_STATE_UNIT =  np.array(["m", "m", "m", "m_p_s", "m_p_s", "m
 TURN_MODEL_STATE_UNIT = np.array(["m", "m", "m_p_s", "rad", "rad_p_s"], dtype=str)
 FLOATING_PLATFORM_EULER_SIGNATURE_STATE_UNIT = np.array(["m_s", "m_s", "m_s", "rad_p_s", "rad_p_s", "rad_p_s", "m", "m", "m", "rad", "rad", "rad"], dtype=str)
 RANGE_BEARING_OUTPUT_UNIT = np.array(["m", "rad"], dtype=str)
+
+def cont2discreteM(A: np.ndarray, B: np.ndarray, dt):
+    # Build an exponential matrix
+    n, nx, nu = B.shape
+    em_upper = np.concatenate((A, B), axis=2)
+    # Need to stack zeros under the A and B matrices
+    em_lower = np.concatenate((np.zeros((n,nu,nx)), np.zeros((n, nu, nu))), axis=2)
+    em = np.concatenate((em_upper, em_lower), axis=1)
+    ms = expm(dt * em)
+    # Dispose of the lower rows
+    ms = ms[:,:A.shape[1], :]
+    F = ms[:,:, 0:A.shape[2]]
+    G = ms[:,:, A.shape[2]:]
+    return F, G
 
 class MotionModel(ABC):
     """ Base motionmodel class
@@ -303,8 +318,43 @@ class TurnModel(MotionModel):
         return self._rad_sel
     
     def linearize(self, x: np.ndarray, u: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        F = self.F(x)
-        return F, self._G, np.array([]), F, self._G, np.array([])
+        A = self.A(x,u)
+        B = self.B(x,u)
+        F, G = cont2discreteM(A, B, self._T)
+        B_d = B[:,:,self.nu:]
+        B = B[:,:,:self.nu]
+        G_d = G[:,:,self.nu:]
+        G = G[:,:,:self.nu]
+        return A, B, np.array([]), F, G, np.array([])
+    
+    def A(self, x:np.ndarray, u: np.ndarray):
+        n, nx, _ = x.shape
+        F = np.zeros((n, nx, nx))
+        temp_02_13 = np.squeeze(np.cos(x[:,3]))
+        temp_12_03 = np.squeeze(np.sin(x[:,3]))
+        F[:,0,0] = np.ones(n)
+        F[:,1,1] = np.ones(n)
+        F[:,2,2] = np.ones(n)
+        F[:,3,3] = np.ones(n)
+        F[:,4,4] = np.ones(n)
+        F[:,0,2] = temp_02_13
+        F[:,1,2] = temp_12_03
+        F[:,0,3] = np.squeeze(-x[:,2])*temp_12_03
+        F[:,1,3] = np.squeeze(x[:,2])*temp_02_13
+        return F
+    
+    def B(self, x: np.ndarray, u: np.ndarray):
+        n, nu, _ = u.shape
+        _, nx, _ = x.shape
+        B = np.zeros((n, nx, nu))
+        B[:,2,0] = 1
+        B[:,4,1] = 1
+        B[:,0,2] = np.cos(u[:,3,0])
+        B[:,1,2] = np.sin(u[:,3,0])
+        B[:,0,3] = -u[:,2,0]*np.sin(u[:,3,0])
+        B[:,1,3] =  u[:,2,0]*np.cos(u[:,3,0])
+        return B
+        
         
     def f(self, x: np.ndarray, u: np.array) -> np.array:
         #TODO: Should integrate the inputs according to below, implementation only has e.g. x[4] = x[4] + u[1] instead of x[4] = x[4] + T * u[1]
@@ -314,11 +364,11 @@ class TurnModel(MotionModel):
         # x[2] + T * u[0]
         # x[3] + T * x[4]
         # x[4] + T * u[1]
-        d = u[self._nu:,:]
-        u = u[:self._nu,:]
+        d = u[:,self._nu:]
+        u = u[:,:self._nu]
         temp0 = self._T*x[:,2]
-        temp1 = self._T*d[0,:]
-        d1 = d[1,:]
+        temp1 = self._T*d[:,0]
+        d1 = d[:,1]
         x3 = x[:,3]
         x_out = np.zeros(x.shape)
         x_out[:,0] = x[:,0] + temp0*np.cos(x3) + temp1*np.cos(d1)
@@ -328,14 +378,36 @@ class TurnModel(MotionModel):
         x_out[:,4] = x[:,4]
         return x_out + self._G @ u
     
-    def f_ode(self, xk: cs.MX, u: cs.MX, *args):
+    def fContODE(self, x: np.ndarray, u: np.ndarray):
+        d = u[:,self._nu:]
+        u = u[:,:self._nu,]
+        d1 = d[:,1]
+        x3 = x[:,3]
+        x_out = np.zeros(x.shape)
+        x_out[:,0] = x[:,2]*np.cos(x3) + d[:,0]*np.cos(d1)
+        x_out[:,1] = x[:,2]*np.sin(x3) + d[:,0]*np.sin(d1)
+        x_out[:,2] = u[:,0]
+        x_out[:,3] = x[:,4]
+        x_out[:,4] = u[:,1]
+        return x_out
+    
+    def fContODECA(self, xk: cs.MX, u: cs.MX, *args):
         x_diff_temp = [0]*xk.shape[0]
         x_diff_temp[0] = xk[2]*cs.cos(xk[3])
         x_diff_temp[1] = xk[2]*cs.sin(xk[3])
         x_diff_temp[2] = u[0]
         x_diff_temp[3] = xk[4]
         x_diff_temp[4] = u[1]
-        return xk + self._T*cs.vertcat(*x_diff_temp)
+        return cs.vertcat(*x_diff_temp)
+    
+    def fDiscODECA(self, xk: cs.MX, u: cs.MX, *args):
+        x_diff_temp = [0]*xk.shape[0]
+        x_diff_temp[0] = xk[0] + self._T*xk[2]*cs.cos(xk[3])
+        x_diff_temp[1] = xk[1] + self._T*xk[2]*cs.sin(xk[3])
+        x_diff_temp[2] = xk[2] + self._T*u[0]
+        x_diff_temp[3] = xk[3] + self._T*xk[4]
+        x_diff_temp[4] = xk[4] + self._T*u[1]
+        return cs.vertcat(*x_diff_temp)
          
     def F(self, x: np.ndarray) -> np.array:
         # Following structure

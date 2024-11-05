@@ -31,7 +31,7 @@ def JacobianFD(f: callable, f_eval: np.ndarray, x: np.ndarray, u: np.ndarray,
     # Prepare smallest step, determine sizes and initialize Jacobians
     pert = np.sqrt(np.finfo(np.float64).eps)
     n, nx, _ = x.shape
-    nu, _ = u.shape
+    _, nu, _ = u.shape
     _, nf, _ = f_eval.shape
     A = np.zeros((n, nf, nx))
     B = np.zeros((n, nf, nu))
@@ -49,14 +49,14 @@ def JacobianFD(f: callable, f_eval: np.ndarray, x: np.ndarray, u: np.ndarray,
     # Determine entries of B  
     for j in range(nu):
         temp = np.ones((n, 2))
-        temp[:,1] = np.abs(u[:,j])
-        h = pert*np.max(temp, axis=1)
+        temp[:,1] = np.abs(u[:,j,0])
+        h = (pert*np.max(temp, axis=1))[:,None]
         uh = np.copy(u)
         uh[:,j] = uh[:,j] + h
         h = uh[:,j] - u[:,j]
         f_h_u = f(x, uh, *args)
         f_diff = subtractState(f_h_u, f_eval, rad_sel)
-        B[:, :, j] = f_diff/h
+        B[:, :, j] = np.squeeze(f_diff/h[:,None], axis=2)
     # Return values
     return A, B
 
