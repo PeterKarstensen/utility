@@ -127,7 +127,7 @@ def insidePie(angles: np.ndarray, range: float, origo: np.ndarray, p: np.ndarray
     _,_,n,_ = origo.shape
     withinRange = np.linalg.norm([p - origo],axis=3) <= range
     bearing = arctan2(p[:,:,1,:] - origo[:,:,1,:], p[:,:,0,:] - origo[:,:,0,:])
-    withInFOV = (angles[0] >= bearing) & (bearing > angles[1])
+    withInFOV = (angles[1] >= bearing) & (bearing > angles[0])
     measured = np.squeeze(withinRange & withInFOV, axis=0)
     temp = np.repeat(measured[:,:,None,:], n, axis=2)
     return p[temp], measured

@@ -204,16 +204,26 @@ class GaussianDensity:
     
     
     @staticmethod
-    def momentMatching(w: np.ndarray, states: GaussianParam) -> GaussianParam:
-        nx = states.nx
+    def momentMatching(w: np.ndarray, states: GaussianParam, rad_sel: np.ndarray) -> GaussianParam:
+        n, nx, _ = states.x.shape
         w_len = len(w)
         if w_len == 1:
             return states
         
         w_dec = np.exp(w)
+        x = np.zeros((1,nx,1))
         w_dec_sum = np.sum(w_dec)
-        x = (np.sum(w_dec[:,None,None]*states.x, axis=0,keepdims=True)/w_dec_sum)
+        # Wrap radians in [0,2pi) and store the total heading
+        rad_temp = states.x[:,rad_sel,:] % (2*np.pi)
+        rad_period = np.max(np.floor(states.x[:,rad_sel,:] /(2*np.pi)),axis=0)
+        # Compute x
+        x[:,~rad_sel,:] = (np.sum(w_dec[:,None,None]*states.x[:,~rad_sel,:], axis=0,keepdims=True)/w_dec_sum)
+        x[:, rad_sel,:] = (np.sum(w_dec[:,None,None]*rad_temp              , axis=0,keepdims=True)/w_dec_sum)
+        # Compute spread
         temp = x - states.x
+        # Now, offset the period of the radians
+        x[:,rad_sel,:] += rad_period[None,:]*(2*np.pi)
+        # Compute covariance
         P = np.sum(w_dec[:,None,None]*(states.P + temp @ np.transpose(temp, axes=[0,2,1])),axis=0, keepdims=True)/w_dec_sum
         state = GaussianParam(x, P)
         for i in range(w_len):
