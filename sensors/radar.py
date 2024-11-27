@@ -4,9 +4,9 @@ from typing import List, Dict, Tuple
 import numpy as np
 from numpy import matlib
 
-from utility.Structs import GaussianParam, PPP, ObjectData
-from models.measModels import RangeBearing
-from utility.geometry import insidePie
+from utility.utility.Structs import GaussianParam, PPP, ObjectData
+from utility.models.measModels import RangeBearing
+from utility.utility.geometry import insidePie
 
 class RadarRangeBearing(ABC):
     
@@ -29,7 +29,7 @@ class RadarRangeBearing(ABC):
         self._scaled_sensor_plane = np.array([0, 0, 0, 0], dtype=np.dtype(GaussianParam))
         self._W = 0
         self._H = 0
-        self._meas_model = RangeBearing(self._state.x[0:2], self._state.x[3], self._sigma_r, self._sigma_b, state_signature) #TODO: Fix this to be more general
+        self._meas_model = RangeBearing(self._state[0:2], self._state[3], self._sigma_r, self._sigma_b, state_signature) #TODO: Fix this to be more general
         self._complete_observation: bool = np.abs(self._angle_end - self._angle_start) == 0 or np.abs(self._angle_end - self._angle_start) == 2*np.pi
         self._intensity_c = lambda_c/(self._range**2 * np.abs(self._angle_start - self._angle_end)/2)
         # self._computeSensorPlane(self._horizontal_FOV, self._vertical_FOV, self._lambda_c)
@@ -146,7 +146,7 @@ class RadarRangeBearing(ABC):
         """
         return birth_model
 
-    def inFOV(self, detection: GaussianParam) -> bool:
+    def inFOVRepeat(self, self_state: np.ndarray, detection: np.ndarray) -> bool:
         """ Checks whether an object is inside the projected FOV 
 
         Args:
@@ -155,7 +155,21 @@ class RadarRangeBearing(ABC):
         Returns:
             bool: True if inside the projected FOV
         """
-        return insidePie(self._angles, self._range, self._state.x[0:2], detection[0:2,:])
+        n,_,_ = self_state.shape
+        self_state_repeat = np.repeat(self_state, detection.shape[1], axis=2)
+        detection_repeat = np.repeat(detection[None,:], n, axis=0)
+        return insidePie(self._angles, self._range, self_state_repeat, detection_repeat)
+    
+    def inFOV(self, self_state: np.ndarray, detection: np.ndarray) -> bool:
+        """ Checks whether an object is inside the projected FOV 
+
+        Args:
+            detection (State): The object information
+
+        Returns:
+            bool: True if inside the projected FOV
+        """
+        return insidePie(self._angles, self._range, self_state, detection)
     
     def inScaledFOV(self, detection: GaussianParam) -> np.ndarray:
         """ Checks whether an object is inside the scaled projected FOV 

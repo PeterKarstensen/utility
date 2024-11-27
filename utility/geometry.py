@@ -124,15 +124,13 @@ def insidePolygon(polygon: np.ndarray, p: np.ndarray) -> bool:
         return True
     
 def insidePie(angles: np.ndarray, range: float, origo: np.ndarray, p: np.ndarray):
-    if np.linalg.norm([p - origo]) <= range: #TODO:  Make more general
-        angle = arctan2(p[:,1] - origo[:,1], p[:,0] - origo[:,0])
-        complete_observation: bool = np.abs(angles[1] - angles[0]) == 2*np.pi
-        if not complete_observation:
-            if angles[0] >= angle and angle >= angles[1]:
-                return True
-        else:
-            return True 
-    return False
+    _,_,n,_ = origo.shape
+    withinRange = np.linalg.norm([p - origo],axis=3) <= range
+    bearing = arctan2(p[:,:,1,:] - origo[:,:,1,:], p[:,:,0,:] - origo[:,:,0,:])
+    withInFOV = (angles[0] >= bearing) & (bearing > angles[1])
+    measured = np.squeeze(withinRange & withInFOV, axis=0)
+    temp = np.repeat(measured[:,:,None,:], n, axis=2)
+    return p[temp], measured
     
     
 def inFoV(descriptor: str, p: np.ndarray, *args):
