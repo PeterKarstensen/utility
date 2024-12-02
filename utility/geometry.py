@@ -4,9 +4,11 @@ from numpy import cos, sin, arctan2
 FOURPOLYGON = 4
 
 def ROTM2D(angle: np.ndarray) -> np.ndarray:
-    
-    return np.array([[cos(angle), -sin(angle)],
-                     [sin(angle),  cos(angle)]])
+    R = np.zeros((angle.size, 2, 2))
+    R[:,[0,1],[0,1]] = np.repeat(cos(angle)[:,None], 2, axis=1)
+    R[:,0,1] = -sin(angle)
+    R[:,1,0] =  sin(angle)
+    return R
 
 def ROTM(angles: np.ndarray[float, float]) -> np.ndarray:
     """ Computes the roll-pitch-yaw (XYZ) rotation matrix given the three angles. The angles are denoted as phi(tx), theta(ty) and psi(tz).
