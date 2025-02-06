@@ -4,11 +4,11 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.signal import cont2discrete
-from scipy.linalg import expm
 import casadi as cs
 
 from utility.utility.geometry import ROTM, ROTMQuaternion, rotationalVelocityTransformQuaternions, rotationalVelocityTransformZYX
 from utility.utility.finiteDifference import JacobianFD
+from utility.utility.discretization import cont2discreteM
 
 ### FLOATINGPLATFORM DEFINES ###
 FLOATING_PLATFORM_INPUT_DIM = 4
@@ -35,20 +35,6 @@ CONSTANT_VELOCITY_3D_STATE_UNIT =  np.array(["m", "m", "m", "m_p_s", "m_p_s", "m
 TURN_MODEL_STATE_UNIT = np.array(["m", "m", "m_p_s", "rad", "rad_p_s"], dtype=str)
 FLOATING_PLATFORM_EULER_SIGNATURE_STATE_UNIT = np.array(["m_s", "m_s", "m_s", "rad_p_s", "rad_p_s", "rad_p_s", "m", "m", "m", "rad", "rad", "rad"], dtype=str)
 RANGE_BEARING_OUTPUT_UNIT = np.array(["m", "rad"], dtype=str)
-
-def cont2discreteM(A: np.ndarray, B: np.ndarray, dt):
-    # Build an exponential matrix
-    n, nx, nu = B.shape
-    em_upper = np.concatenate((A, B), axis=2)
-    # Need to stack zeros under the A and B matrices
-    em_lower = np.concatenate((np.zeros((n,nu,nx)), np.zeros((n, nu, nu))), axis=2)
-    em = np.concatenate((em_upper, em_lower), axis=1)
-    ms = expm(dt * em)
-    # Dispose of the lower rows
-    ms = ms[:,:A.shape[1], :]
-    F = ms[:,:, 0:A.shape[2]]
-    G = ms[:,:, A.shape[2]:]
-    return F, G
 
 class MotionModel(ABC):
     """ Base motionmodel class
