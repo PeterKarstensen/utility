@@ -3,7 +3,7 @@ from typing import List, Tuple
 
 import numpy as np
 
-from utility.Structs import GaussianParam, PPP, ObjectData
+from utility.utility.Structs import GaussianParam, PPP, ObjectData
 
 class Sensor(ABC):
     

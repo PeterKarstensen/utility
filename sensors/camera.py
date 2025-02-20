@@ -5,19 +5,19 @@ import numpy as np
 from numpy import matlib
 from scipy.stats.distributions import chi2
 
-from utility.Structs import GaussianParam, ObjectData, PPP
-from utility.geometry import ROTM, insidePolygon, FOURPOLYGON
-from models.measModels import MeasModel
-from models.measModels import CameraPlanarGround
-from models.measModels import ConstantVelocityObs
+from utility.utility.Structs import GaussianParam, ObjectData, PPP
+from utility.utility.geometry import ROTM, insidePolygon, FOURPOLYGON
+from utility.models.measModels import MeasModel
+from utility.models.measModels import CameraPlanarGround
+from utility.models.measModels import ConstantVelocityObs
 
-from agent.sensors.base import Sensor
+from utility.sensors.base import Sensor
 
 TRAPEZOID_SIDES = 4
 
 class Camera(Sensor):
     
-    def __init__(self, intrinsics: np.ndarray[float, float], init_state: GaussianParam, sigma_r_cam: float, P_D: float, lambda_c: float,
+    def __init__(self, intrinsics: np.ndarray[float, float], init_state: np.ndarray, sigma_r_cam: float, P_D: float, lambda_c: float,
                  state_signature: np.ndarray, scaling: float=None, noisy: bool=True):
         # Vertical first, then horizontal
         self._intrinsics = intrinsics
@@ -39,8 +39,7 @@ class Camera(Sensor):
         self._scaled_FOV_p = np.zeros((3,4))
         self.computeProjectedFOV() 
         # Create measurement model
-        self._meas_model = CameraPlanarGround(self._K, self._R, self._state.x[0:3], sigma_r_cam, state_signature)
-        self._meas_model_opt = ConstantVelocityObs(0.1, state_signature)
+        self._meas_model = CameraPlanarGround(self._K, self._R, self._state[:,0:3,:], sigma_r_cam, state_signature)
         
     @property
     def meas_model(self) -> MeasModel:
@@ -94,8 +93,8 @@ class Camera(Sensor):
         Args:
             state (State): The pose of the camera
         """
-        self._determineROTM(state.x[3:6,:])
-        self._P = self._Ktilde @ np.block([[self._R,       -self._R@state.x[0:3,:]],
+        self._determineROTM(state[:,3:6,:])
+        self._P = self._Ktilde @ np.block([[self._R,       -self._R@state[:,0:3,:]],
                                            [np.zeros((1, 3)), 1                   ]])
         # self._P = self._Ktilde * np.block([[self._R,       state.x[0:3]],
         #                                    [np.zeros((1, 3)), 1                   ]])
@@ -198,21 +197,21 @@ class Camera(Sensor):
         
         
     
-    def projectPointCamera2World(self, pixel: np.ndarray, n: int) -> np.ndarray:
+    def projectPointCamera2World(self, pixel: np.ndarray, n_points: int) -> np.ndarray:
         """ Projects a pixel coordinate onto the 0-z plane in the world reference frame. I.e. it will return a constant 0 z-coordinate
         as this camera assumes only to surveil a plane at 0 z-plane
 
         Args:
             pixel (np.ndarray): The pixel coordinates
-            imagePlaneWorld (bool): Computes the coordinates of the image plane in the world frame
 
         Returns:
             np.array: The coordinates in the world reference frame. 
         """
-        pixel_homo = np.concatenate((pixel, np.ones((1,n))))
+        n,_,_ = self._state.shape
+        pixel_homo = np.concatenate((pixel, np.ones((1,n_points))))
         P_inv = np.linalg.inv(self._K@self._R)
-        l = -self._state.x[2]/(P_inv[0,2,:]@pixel_homo)
-        return np.concatenate((np.tile(self._state.x[0:2,:], n) + l[None,:]*(P_inv[0,0:2,:]@pixel_homo), np.zeros((1,n))))
+        l = -self._state[:,2]/(P_inv[:,2,:]@pixel_homo)
+        return np.concatenate((np.tile(self._state[:,0:2,:], n_points) + l[None,:]*(P_inv[:,0:2,:]@pixel_homo), np.zeros((n,1,n_points))), axis=1)
         
     def projectVelocityCamera2World(self, pixel: np.array, pixel_velocity: np.array) -> np.array:
         """ Projects a pixel velocity onto the 0-z plane in the world reference frame. I.e. it will return a constant 0 z-velocity
@@ -343,27 +342,17 @@ class Camera(Sensor):
     
     def updatePosition(self, parentState: GaussianParam):
         self._state = parentState
-        x_offset = np.tan(self._intrinsics[0]/2) * self._state.x[2]
-        y_offset = np.tan(self._intrinsics[1]/2) * self._state.x[2]
         # Upper left corner
-        self._FOV_p[0, 0] = GaussianParam(2, np.array([(self._state.x[0] - x_offset).A1, (self._state.x[1] + y_offset).A1]))
-        # Upper right corner
-        self._FOV_p[0, 1] = GaussianParam(2, np.array([(self._state.x[0] + x_offset).A1, (self._state.x[1] + y_offset).A1]))
-        # Lower left corner
-        self._FOV_p[1, 0] = GaussianParam(2, np.array([(self._state.x[0] - x_offset).A1, (self._state.x[1] - y_offset).A1]))
-        # Lower right corner
-        self._FOV_p[1, 1] = GaussianParam(2, np.array([(self._state.x[0] + x_offset).A1, (self._state.x[1] - y_offset).A1]))
-        # Update camera properties
-        V = np.sqrt((self._FOV_p[0, 1].x[0] - self._FOV_p[0, 0].x[0])**2 + (self._FOV_p[0, 1].x[1] - self._FOV_p[0, 0].x[1])**2) \
-            * np.sqrt((self._FOV_p[1, 0].x[0] - self._FOV_p[1, 1].x[0])**2 + (self._FOV_p[1, 0].x[1] - self._FOV_p[1, 1].x[1])**2)
-        self._pdf_c = 1/V
-        self._intensity_c = self._lambda_c/V
+        self._determineCameraMatrix(self._state)
+        self._FOV_p = self.projectPointCamera2World(self._image_plane, 4)
         
     
-    def update(self, parentState: GaussianParam, objectData: ObjectData, measModel: MeasModel, k: int) \
+    def update(self, parentState: GaussianParam, objectData: ObjectData=None, measModel: MeasModel=None, k: int=None) \
                 -> np.ndarray[float, float]:
         self.updatePosition(parentState)
-        return self.generateDetection(objectData, measModel, k)
+        self._meas_model.update(self._K, self._R, parentState[:,:3,:])
+        if type(objectData) != type(None):
+            return self.generateDetection(objectData, measModel, k)
     
     def FOV_projected_size(self):
         x_side = self._FOV_p[0, 0].dist(self._FOV_p[0, 1])

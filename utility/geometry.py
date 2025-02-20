@@ -31,7 +31,9 @@ def ROTM(angles: np.ndarray[float, float]) -> np.ndarray:
     Returns:
         np.array: The rotation matrix
     """
-    tx, ty, tz = angles
+    tx = angles[:,0,0]
+    ty = angles[:,1,0]
+    tz = angles[:,2,0]
     # return np.array([[cos(tx)*cos(ty), cos(tx)*sin(ty)*sin(tz)-sin(tx)*cos(tz), cos(tx)*sin(ty)*cos(tz)+sin(tx)*sin(tz)],
     #                   [sin(tx)*cos(ty), sin(tx)*sin(ty)*sin(tz)+cos(tx)*cos(tz), sin(tx)*sin(ty)*cos(tz)-cos(tx)*sin(tz)],
     #                   [-sin(ty),       cos(ty)*sin(tz),                      cos(ty)*cos(tz)]])
@@ -109,9 +111,9 @@ def insidePolygon(polygon: np.ndarray, p: np.ndarray) -> bool:
     counter: int = 0
     x_inters: float = 0
     
-    p1 = polygon[:,0]
+    p1 = polygon[0,:2,0]
     for i in range(1, FOURPOLYGON + 1):
-        p2 = polygon[:,i % FOURPOLYGON]
+        p2 = polygon[0,:2,i % FOURPOLYGON]
         if p[1] > np.minimum(p1[1], p2[1]):
             if p[1] <= np.maximum(p1[1], p2[1]):
                 if p[0] <= np.maximum(p1[0], p2[0]):

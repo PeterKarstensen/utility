@@ -237,7 +237,7 @@ class ConstantVelocityObs(MeasModel):
     
     
 class CameraPlanarGround(MeasModel):
-    def __init__(self, K: np.array, Rot_m: np.array, t: np.array, sigma_r_cam: float, state_signature: np.array) -> None:
+    def __init__(self, K: np.ndarray, Rot_m: np.ndarray, t: np.ndarray, sigma_r_cam: float, state_signature: np.array) -> None:
         """ A pinhole measurement model for a camera. The measurement model assumes that all detections in the image plane can be
         mapped to the 0 z-coordinate plane 
 
