@@ -2,9 +2,9 @@ from typing import List, Tuple, Union
 import numpy as np
 import numpy.typing as npt
 
-from utility.Structs import GaussianParam, GOSPACost
-from utility.auctionAlgorithm import auctionAlgorithm
-from utility.density import GaussianDensity
+from utility.utility.Structs import GaussianParam, GOSPACost
+from utility.utility.auctionAlgorithm import auctionAlgorithm
+from utility.utility.density import GaussianDensity
 
 
 

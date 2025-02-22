@@ -29,7 +29,7 @@ class RadarRangeBearing(ABC):
         self._scaled_sensor_plane = np.array([0, 0, 0, 0], dtype=np.dtype(GaussianParam))
         self._W = 0
         self._H = 0
-        self._meas_model = RangeBearing(self._state[0:2], self._state[3], self._sigma_r, self._sigma_b, state_signature) #TODO: Fix this to be more general
+        self._meas_model = RangeBearing(self._state.x[0:2], self._state.x[3], self._sigma_r, self._sigma_b, state_signature) #TODO: Fix this to be more general
         self._complete_observation: bool = np.abs(self._angle_end - self._angle_start) == 0 or np.abs(self._angle_end - self._angle_start) == 2*np.pi
         self._intensity_c = lambda_c/(self._range**2 * np.abs(self._angle_start - self._angle_end)/2)
         # self._computeSensorPlane(self._horizontal_FOV, self._vertical_FOV, self._lambda_c)
@@ -181,9 +181,9 @@ class RadarRangeBearing(ABC):
             bool: True if inside the projected FOV
         """
         if self._complete_observation:
-            return insidePie(self._angles, self._range * self._scaling_r, self._state.x[0:2], detection[0:2,:])
+            return insidePie(self._angles, self._range * self._scaling_r, self._state.x[None,None,:2], detection[None,:,0:2,:])
         else:
-            return insidePie(self._angles * self._scaling_a, self._range * self._scaling_r, self._state.x[0:2], detection[0:2,:])
+            return insidePie(self._angles * self._scaling_a, self._range * self._scaling_r, self._state.x[None,None,:2], detection[None,:,:2,:])
     
     def generateDetection(self, object_Data: ObjectData, k: int, RNG: np.random.Generator) -> np.ndarray[float, float]:
         """ Provided the object data, this function will draw a random sample from a uniform distributio, if this is smaller than the 
@@ -203,17 +203,18 @@ class RadarRangeBearing(ABC):
         meas_gen = np.zeros(object_Data.N[k], dtype=bool)
         if object_Data.N[k] > 0:
             for i in range(object_Data.N[k]):
-                if self.inFOV(object_Data.states[k,:,i,None]):
+                _, in_fov = self.inFOV(self._state.x[None,None,:2], object_Data.states[None,None,k,:2,i,None])
+                if in_fov.flatten():
                     meas_gen[i] = RNG.uniform() <= self._P_D
         meas_gen_no = np.sum(meas_gen)
         N_c = RNG.poisson(self._lambda_c)
-        meas = np.zeros((self._meas_model.nz, meas_gen_no+N_c))
+        meas = np.zeros((meas_gen_no+N_c, self._meas_model.nz, 1))
         if meas_gen_no:
             noise = RNG.multivariate_normal(np.zeros(self._meas_model.nz), self._meas_model.R, meas_gen_no).T
-            meas[:,:meas_gen_no] = self._meas_model.h(object_Data.states[k,:,meas_gen].T, np.array([])) + noise
+            meas[:meas_gen_no,:] = self._meas_model.h(object_Data.states[k,:,meas_gen].T[None,:,:], np.array([])) + noise
         r_clutter = np.sqrt(RNG.uniform(low=0, high=1, size=[1, N_c]))*self._range
         a_clutter = RNG.uniform(low=self._angle_start, high=self._angle_end, size=[1, N_c])
-        meas[:,meas_gen_no:] = np.vstack((r_clutter, a_clutter))
+        meas[meas_gen_no:,:,0] = np.vstack((r_clutter, a_clutter)).T
         return meas
     
     def returnProjectedFOV(self) -> Tuple[str, np.ndarray]:
@@ -222,4 +223,4 @@ class RadarRangeBearing(ABC):
         Returns:
             np.ndarray: The projected FOV
         """
-        return "Spherical", self._angles, self._range, self._state.x[0:2]
+        return "Spherical", self._angles, self._range, self._state.x[None,None,0:2]

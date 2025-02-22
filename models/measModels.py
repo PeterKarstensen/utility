@@ -467,25 +467,24 @@ class RangeBearing(MeasModel):
         self._heading = heading
         
     def h(self, x: np.ndarray, u: np.ndarray, *args: List) -> np.ndarray:
-        x = x[self._get_coordinates,:]
-        return np.array([self.rangeMeas(x),
-                         self.bearingMeas(x)])
+        x = x[:,self._get_coordinates]
+        return np.concatenate((self.rangeMeas(x),self.bearingMeas(x)), axis=1)
     
     def hm1(self, z: np.ndarray):
-        return np.concatenate(((self._pos[0] + z[0,:]*np.cos(z[1,:]))[:,None], (self._pos[1] + z[0,:]*np.sin(z[1,:]))[:,None]),axis=1).T
+        return np.concatenate(((self._pos[0] + z[:,0]*np.cos(z[:,1]))[:,None], (self._pos[1] + z[:,0]*np.sin(z[:,1]))[:,None]),axis=1)
     
     def linearize(self, x: np.ndarray, u: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         return self.H(x), np.array([])
     
     def H(self, x: np.ndarray) -> np.ndarray:
-        x_temp = x[self._get_coordinates,:]
-        _, n = x_temp.shape
+        x_temp = x[:,self._get_coordinates]
+        n, _, _ = x_temp.shape
         H = np.zeros((n, self._nz, self._nx))
         # TODO: Hard coding in terms of the measurement vector
-        H[:, 0, 0] = (x_temp[0,:] - self._pos[0])/self.rangeMeas(x_temp)
-        H[:, 0, 1] = (x_temp[1,:] - self._pos[1])/self.rangeMeas(x_temp)
-        H[:, 1, 0] = -(x_temp[1,:] - self._pos[1])/np.power(self.rangeMeas(x_temp), 2)
-        H[:, 1, 1] = (x_temp[0,:] - self._pos[0])/np.power(self.rangeMeas(x_temp), 2)
+        H[:, 0, 0] = (x_temp[:,0,0] - self._pos[0])/(self.rangeMeas(x_temp).flatten())
+        H[:, 0, 1] = (x_temp[:,1,0] - self._pos[1])/(self.rangeMeas(x_temp).flatten())
+        H[:, 1, 0] = -(x_temp[:,1,0] - self._pos[1])/(np.power(self.rangeMeas(x_temp), 2).flatten())
+        H[:, 1, 1] = (x_temp[:,0,0] - self._pos[0])/(np.power(self.rangeMeas(x_temp), 2).flatten())
         # H[:,:, self._get_coordinates] = np.array([
         #     [ (x_temp[0,:] - self._pos[0])/self.rangeMeas(x_temp), (x_temp[1,:] - self._pos[1])/self.rangeMeas(x_temp)],
         #     [-(x_temp[1,:] - self._pos[1])/np.power(self.rangeMeas(x_temp), 2), (x_temp[0,:] - self._pos[0])/np.power(self.rangeMeas(x_temp), 2)]
@@ -493,10 +492,10 @@ class RangeBearing(MeasModel):
         return H
         
     def rangeMeas(self, x: np.ndarray) -> np.ndarray:
-        return np.linalg.norm(x - self._pos, axis=0)
+        return np.linalg.norm(x - self._pos, axis=1, keepdims=True)
     
     def bearingMeas(self, x: np.ndarray) -> np.ndarray:
-        return np.arctan2(x[1,:] - self._pos[1], x[0,:] - self._pos[0])
+        return np.arctan2(x[:,1] - self._pos[1], x[:,0] - self._pos[0])[:,None,:]
         # return np.arctan2(x[1] - self._pos[1], x[0] - self._pos[0]) + self._heading
         
         

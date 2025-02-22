@@ -520,7 +520,8 @@ class FusionData:
                 if own == neighbour:
                     continue
                 self.smoothed_trust_trigger[own][neighbour] = np.zeros(self.K)
-        self.gM = [[dict() for _ in range(self.K)] for _ in range(self.n_UAV)]
+        self.gM = np.nan*np.ones((self.K, self.n_UAV, self.n_UAV, 5, 4))
+        self.gM_entered = np.zeros((self.K, self.n_UAV, self.n_UAV), dtype=int)
         self.trust = [[np.zeros(self.K) for _ in range(self.n_UAV)] for _ in range(self.n_UAV)]
         self.fused_occured = [[dict() for _ in range(self.K)] for _ in range(self.n_UAV)]
         self.computed_GOSPA = [np.zeros(self.K) for _ in range(self.n_UAV)]

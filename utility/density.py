@@ -241,7 +241,7 @@ class GaussianDensity:
         
         birth_model_used = 0
         eps = np.finfo(float).eps
-        states_hat: GaussianParam = GaussianParam(np.zeros((states.nx, 0)), np.zeros((0, states.nx, states.nx)))
+        states_hat: GaussianParam = GaussianParam(np.zeros((0,states.nx, 1)), np.zeros((0, states.nx, states.nx)))
         w_hat = np.array([])
         
         I = np.arange(0, w_len)
@@ -257,7 +257,7 @@ class GaussianDensity:
                 birth_model_used += np.sum(criteria)
             
             temp, w_hat_temp = normalizeLogWeights(w[I_subset])
-            states_hat_temp = GaussianDensity.momentMatching(temp, states[I_subset])
+            states_hat_temp = GaussianDensity.momentMatching(temp, states[I_subset], rad_sel)
             
             if w_hat_temp > 0:
                 w_hat_temp = 0
@@ -321,17 +321,17 @@ class GaussianDensity:
             return np.linalg.det(2*np.pi*P/omega)**(1/2)/(np.linalg.det(2*np.pi*P)**(omega/2))
         
         s_fused = GaussianParam(
-                        np.zeros((s[0].nx, 1)),
+                        np.zeros((1, s[0].nx, 1)),
                         np.zeros((1, s[0].nx, s[0].nx))
                        )
         n = len(s)
         for i in range(n):
             temp = omega[i] * s[i].PInv()
             s_fused.P += temp
-            s_fused.x += (temp @ s[i].x)[0]
+            s_fused.x += (temp @ s[i].x)
             # s_fused.appendOptionalInfo(s[i])
         s_fused.P = np.linalg.inv(s_fused.P)
-        s_fused.x = (s_fused.P @ s_fused.x)[0]
+        s_fused.x = (s_fused.P @ s_fused.x)
         w_fused = None
         if type(w) == np.ndarray:
             w = np.exp(w)
@@ -339,7 +339,7 @@ class GaussianDensity:
             for i in range(n):
                 w_fused *= w[i]**omega[i] * kappa(omega[i], s[i].P)
                 for j in range(i+1, n, 1):
-                    w_fused *= multivariate_normal.pdf(x=(s[i].x - s[j].x).T, mean=np.zeros(s[0].nx), cov=(s[i].P/omega[i] + s[j].P/omega[j])[0]) 
+                    w_fused *= multivariate_normal.pdf(x=(s[i].x - s[j].x).T.flatten(), mean=np.zeros(s[0].nx), cov=(s[i].P/omega[i] + s[j].P/omega[j])[0]) 
             w_fused = np.log(w_fused)
         return PPP(w_fused, s_fused)
            

@@ -145,7 +145,7 @@ def inFoV(descriptor: str, p: np.ndarray, *args):
         angles = args[0]
         range_to = args[1]
         origo = args[2]
-        return insidePie(angles, range_to, origo, p[0:2,:])
+        return insidePie(angles, range_to, origo, p[:,:,:2])
         
         
 def wrappingPi(x: np.ndarray, y: np.ndarray) -> np.ndarray:

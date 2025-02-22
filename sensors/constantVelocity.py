@@ -5,12 +5,12 @@ import numpy as np
 from numpy import matlib
 from scipy.stats.distributions import chi2
 
-from utility.Structs import GaussianParam, ObjectData, PPP
-from utility.geometry import ROTM, insidePolygon, FOURPOLYGON
-from models.measModels import MeasModel
-from models.measModels import ConstantVelocityObs
+from utility.utility.Structs import GaussianParam, ObjectData, PPP
+from utility.utility.geometry import ROTM, insidePolygon, FOURPOLYGON
+from utility.models.measModels import MeasModel
+from utility.models.measModels import ConstantVelocityObs
 
-from agent.sensors.base import Sensor
+from utility.sensors.base import Sensor
 
 TRAPEZOID_SIDES = 4
 
