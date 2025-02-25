@@ -203,15 +203,15 @@ class RadarRangeBearing(ABC):
         meas_gen = np.zeros(object_Data.N[k], dtype=bool)
         if object_Data.N[k] > 0:
             for i in range(object_Data.N[k]):
-                _, in_fov = self.inFOV(self._state.x[None,None,:2], object_Data.states[None,None,k,:2,i,None])
+                _, in_fov = self.inFOV(self._state.x[None,None,:2], object_Data.states[None,None,i,:2,k,None])
                 if in_fov.flatten():
                     meas_gen[i] = RNG.uniform() <= self._P_D
         meas_gen_no = np.sum(meas_gen)
         N_c = RNG.poisson(self._lambda_c)
         meas = np.zeros((meas_gen_no+N_c, self._meas_model.nz, 1))
         if meas_gen_no:
-            noise = RNG.multivariate_normal(np.zeros(self._meas_model.nz), self._meas_model.R, meas_gen_no).T
-            meas[:meas_gen_no,:] = self._meas_model.h(object_Data.states[k,:,meas_gen].T[None,:,:], np.array([])) + noise
+            noise = RNG.multivariate_normal(np.zeros(self._meas_model.nz), self._meas_model.R, meas_gen_no)[:,:,None]
+            meas[:meas_gen_no,:] = self._meas_model.h(object_Data.states[meas_gen,:,k,None], np.array([])) + noise
         r_clutter = np.sqrt(RNG.uniform(low=0, high=1, size=[1, N_c]))*self._range
         a_clutter = RNG.uniform(low=self._angle_start, high=self._angle_end, size=[1, N_c])
         meas[meas_gen_no:,:,0] = np.vstack((r_clutter, a_clutter)).T

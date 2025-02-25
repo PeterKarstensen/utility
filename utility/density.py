@@ -324,7 +324,7 @@ class GaussianDensity:
                         np.zeros((1, s[0].nx, 1)),
                         np.zeros((1, s[0].nx, s[0].nx))
                        )
-        n = len(s)
+        n = s.n
         for i in range(n):
             temp = omega[i] * s[i].PInv()
             s_fused.P += temp

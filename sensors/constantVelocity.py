@@ -30,7 +30,6 @@ class RectangleConstantVelocity(Sensor):
         self._H = 0
         self._meas_model = ConstantVelocityObs(noise_covariance, state_signature)
         self._computeSensorPlane(init_state, self._horizontal_FOV, self._vertical_FOV, self._lambda_c)
-        
         self._noisy = noisy
         
         

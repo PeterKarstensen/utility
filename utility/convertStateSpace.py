@@ -21,6 +21,6 @@ def convertStateSpace(object_data_old: ObjectData, old_state_signature: np.ndarr
     vel_info = old_state_signature == np.array([["v"], ["theta"]])
     for k in range(object_data_old.K):
         for j in range(object_data_old.N[k]):
-            x = object_data_old.states[k,:,j]
-            object_data_new.states[k,:,j] = [x[0],x[1],x[2]*np.cos(x[3]),x[2]*np.sin(x[3])]
+            x = object_data_old.states[j,:,k]
+            object_data_new.states[j,:,k] = [x[0],x[1],x[2]*np.cos(x[3]),x[2]*np.sin(x[3])]
     return object_data_new
