@@ -22,24 +22,30 @@ class Camera(Sensor):
         # Vertical first, then horizontal
         self._intrinsics = intrinsics
         self._horizontal_FOV, self._vertical_FOV, self._focal = intrinsics
-        self._state = init_state 
+        self._state = init_state
+        # Fixed states
+        self._height = init_state[0,2,0]
+        self._roll = init_state[0,3,0]
+        self._pitch = init_state[0,4,0] 
+        # Imperfect sensor parameters, detection probability and clutter
         self._P_D = P_D
         self._lambda_c = lambda_c
+        # Control parameters
         self._scaling = scaling
-        
         self._noisy = noisy
+        
+        # Determine the initial camera matrix
+        self._determineK(self._focal)
+        # Create measurement model
+        self._meas_model = CameraPlanarGround(self._K, self._Ktilde, self._state, sigma_r_cam, state_signature)
         
         # Compute image plane
         self._computeImagePlane(self._horizontal_FOV, self._vertical_FOV, self._focal, self._lambda_c)
-        # Determine the initial camera matrix
-        self._determineK(self._focal)
-        self._determineCameraMatrix(self._state)
+        self._meas_model._determineCameraMatrix(self._state)
         # Initialize and compute projected FOV into 0 z-coordinate plane
         self._FOV_p = np.zeros((3,4))
         self._scaled_FOV_p = np.zeros((3,4))
         self.computeProjectedFOV() 
-        # Create measurement model
-        self._meas_model = CameraPlanarGround(self._K, self._R, self._state[:,0:3,:], sigma_r_cam, state_signature)
         
     @property
     def meas_model(self) -> MeasModel:
@@ -79,25 +85,25 @@ class Camera(Sensor):
         self._Ktilde = np.block([[self._K,        np.zeros((3, 1))],
                                  [np.zeros((1, 3)), 1             ]])
         
-    def _determineROTM(self, orientation: np.ndarray[float, float]) -> None:
-        """ Determines the current rotation array. To be called each time
+    # def _determineROTM(self, orientation: np.ndarray[float, float]) -> None:
+    #     """ Determines the current rotation array. To be called each time
 
-        Args:
-            orientation (np.ndarray[float, float]): The current rotation of the camera
-        """
-        self._R = ROTM(orientation)
+    #     Args:
+    #         orientation (np.ndarray[float, float]): The current rotation of the camera
+    #     """
+    #     self._R = ROTM(orientation)
     
-    def _determineCameraMatrix(self, state: GaussianParam) -> None:
-        """ Determines the camera array P. It will first determine the rotation array and then compute the camera array
+    # def _determineCameraMatrix(self, state: GaussianParam) -> None:
+    #     """ Determines the camera array P. It will first determine the rotation array and then compute the camera array
 
-        Args:
-            state (State): The pose of the camera
-        """
-        self._determineROTM(state[:,3:6,:])
-        self._P = self._Ktilde @ np.block([[self._R,       -self._R@state[:,0:3,:]],
-                                           [np.zeros((1, 3)), 1                   ]])
-        # self._P = self._Ktilde * np.block([[self._R,       state.x[0:3]],
-        #                                    [np.zeros((1, 3)), 1                   ]])
+    #     Args:
+    #         state (State): The pose of the camera
+    #     """
+    #     self._determineROTM(state[:,3:6,:])
+    #     self._P = self._Ktilde @ np.block([[self._R,       -self._R@state[:,0:3,:]],
+    #                                        [np.zeros((1, 3)), 1                   ]])
+    #     # self._P = self._Ktilde * np.block([[self._R,       state.x[0:3]],
+    #     #                                    [np.zeros((1, 3)), 1                   ]])
     
         
     def determineBirthIntensity(self, n_birthModel_sides: int, P_G: float) -> List[np.ndarray]:
@@ -209,7 +215,7 @@ class Camera(Sensor):
         """
         n,_,_ = self._state.shape
         pixel_homo = np.concatenate((pixel, np.ones((1,n_points))))
-        P_inv = np.linalg.inv(self._K@self._R)
+        P_inv = np.linalg.inv(self._K@self._meas_model._ROT)
         l = -self._state[:,2]/(P_inv[:,2,:]@pixel_homo)
         return np.concatenate((np.tile(self._state[:,0:2,:], n_points) + l[None,:]*(P_inv[:,0:2,:]@pixel_homo), np.zeros((n,1,n_points))), axis=1)
         
@@ -227,7 +233,7 @@ class Camera(Sensor):
         """
         pixel_homo = np.concatenate((pixel, np.array([1])))
         pixel_velocity = np.concatenate((pixel_velocity, np.array([0])))
-        P_inv = np.linalg.inv(self._K@self._R)
+        P_inv = np.linalg.inv(self._K@self._meas_model._ROT)
         l = -self._state.x[2]/(P_inv[2,:]@pixel_homo)
         scaling = l*(P_inv[2,:]@pixel_velocity/(P_inv[2,:]@pixel_homo)*pixel_homo + pixel_velocity)
         # scaling = float(self._state.x[2]*P_inv[2,:]*pixel_velocity/((P_inv[2,:]*pixel_homo)**2))*pixel_homo + l*pixel_velocity
@@ -343,14 +349,14 @@ class Camera(Sensor):
     def updatePosition(self, parentState: GaussianParam):
         self._state = parentState
         # Upper left corner
-        self._determineCameraMatrix(self._state)
+        self._meas_model._determineCameraMatrix(self._state)
         self._FOV_p = self.projectPointCamera2World(self._image_plane, 4)
         
     
     def update(self, parentState: GaussianParam, objectData: ObjectData=None, measModel: MeasModel=None, k: int=None) \
                 -> np.ndarray[float, float]:
         self.updatePosition(parentState)
-        self._meas_model.update(self._K, self._R, parentState[:,:3,:])
+        self._meas_model.update(parentState)
         if type(objectData) != type(None):
             return self.generateDetection(objectData, measModel, k)
     

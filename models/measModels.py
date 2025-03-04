@@ -10,7 +10,7 @@ from scipy.stats import multivariate_normal
 from scipy.linalg import block_diag, sqrtm
 
 from utility.utility.finiteDifference import JacobianFD
-from utility.utility.geometry import wrappingPi
+from utility.utility.geometry import wrappingPi, ROTM
 from utility.utility.Structs import GaussianParam
 from utility.utility.geometry import wrappingPi, subtractState
 # from utility.density import GaussianDensity, normalizeLogWeights
@@ -237,13 +237,13 @@ class ConstantVelocityObs(MeasModel):
     
     
 class CameraPlanarGround(MeasModel):
-    def __init__(self, K: np.ndarray, Rot_m: np.ndarray, t: np.ndarray, sigma_r_cam: float, state_signature: np.array) -> None:
+    def __init__(self, K: np.ndarray, Ktilde: np.ndarray, state: np.ndarray, sigma_r_cam: float, state_signature: np.array) -> None:
         """ A pinhole measurement model for a camera. The measurement model assumes that all detections in the image plane can be
         mapped to the 0 z-coordinate plane 
 
         Args:
             K (np.array): The intrinsic camera array
-            Rot_m (np.array): The rotation of the camera coordinate system around the focal point
+            ROT (np.array): The rotation of the camera coordinate system around the focal point
             t (np.array): The position of the focal point. A translation of the camera coordinate system from the origin of the world
             reference frame
             R (np.array): The measurement noise array in the image plane of [d x d] size 
@@ -253,10 +253,13 @@ class CameraPlanarGround(MeasModel):
         self._state_signature = state_signature
         self._nx = len(state_signature)
         self._K = K
-        self._Rot_m = Rot_m[0]
-        self._P = (self._K @ self._Rot_m)
+        self._Ktilde = Ktilde 
+        # Compute rotation matrix
+        self._determineCameraMatrix(state)
+        # Compute camera matrix
+        self._P = (self._K @ self._ROT[0])
         self._Pi = np.linalg.inv(self._P)
-        self._t = t
+        self._t = state[:,:3,:]
         self._sigma = sigma_r_cam
         self._R = sigma_r_cam**2 * np.eye(self._nz)
         
@@ -273,20 +276,22 @@ class CameraPlanarGround(MeasModel):
         self._get_coordinates = state_info.any(axis=0)
         if not state_present[2]:
             self._append_zero_z = True
+            
+        self._under_determined = False
         
-    def update(self, K: np.array, Rot_m: np.array, t: np.array) -> None:
+    def update(self, state: np.ndarray) -> None:
         """ Update the matrices used to map a 3D point to the image plane 
 
         Args:
             K (np.array): The intrinsic camera array
-            Rot_m (np.array): The rotation of the camera coordinate system around the focal point
+            ROT (np.array): The rotation of the camera coordinate system around the focal point
             t (np.array): The position of the focal point. A translation of the camera coordinate system from the origin of the world
             reference frame
         """
-        self._K = K
-        self._Rot_m = Rot_m
-        self._t = t
-        self._P = (self._K @ self._Rot_m)[0]
+        # Update rotation matrix
+        self._ROT = self._determineROTM(state[:,3:6,:])
+        self._t = state[:,:3,:]
+        self._P = (self._K @ self._ROT)[0]
         self._Pi = np.linalg.inv(self._P)
     
     @property
@@ -321,6 +326,25 @@ class CameraPlanarGround(MeasModel):
     def under_determined(self) -> bool:
         return self._under_determined
     
+    def _determineROTM(self, orientation: np.ndarray[float, float]) -> None:
+        """ Determines the current rotation array. To be called each time
+
+        Args:
+            orientation (np.ndarray[float, float]): The current rotation of the camera
+        """
+        return ROTM(orientation)
+    
+    def _determineCameraMatrix(self, state: GaussianParam) -> None:
+        """ Determines the camera array P. It will first determine the rotation array and then compute the camera array
+
+        Args:
+            state (State): The pose of the camera
+        """
+        self._ROT = self._determineROTM(state[:,3:6,:])
+        self._P = (self._K @ self._ROT[0])
+        # self._P = self._Ktilde @ np.block([[self._ROT,       -self._ROT@state[:,:3,:]],
+        #                                    [np.zeros((1, 3)), 1              ]])
+    
     def h(self, x: np.ndarray, u: np.ndarray, *args: List) -> np.array:
         """ Computes the pixel coordinates
         
@@ -338,18 +362,24 @@ class CameraPlanarGround(MeasModel):
         Returns:
             np.array: The pixel coordinates
         """
-        _, n = x.shape
-        x = x[self._get_coordinates,:]
+        # The view-point state
+        vp_state = args[0]
+        n, _, _ = vp_state.shape
+        # Append fixed states to form R3-SO2 states
+        z, roll, pitch = args[1:]
+        x = np.concatenate((x[:,:2,:], np.array([z])[None,:,None], np.array([roll])[None,:,None], np.array([pitch])[None,:,None], -x[:,3,None]), axis=1)
+        # Compute rotation
+        self._determineCameraMatrix(x)
         if self._append_zero_z:
-            x = np.concatenate((x, np.zeros((1, n))))
-        xtilde = self._P @ (x - self._t)
-        xs = xtilde/xtilde[2,:]
-        return xs[0:2,:]
+            vp_state = np.concatenate((vp_state, np.zeros((n, 1, 1))), axis=1)
+        xtilde = self._P @ (vp_state - x[:,:3,:])
+        xs = xtilde/xtilde[:,2,:]
+        return xs[:,0:2,:]
     
-    def linearize(self, x: np.ndarray, u: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-        return super().linearize(x, u, self._output_unit)
+    def linearize(self, x: np.ndarray, u: np.ndarray, *args: List) -> Tuple[np.ndarray, np.ndarray]:
+        return super().linearize(x, u, *args)
     
-    def H(self, x: np.ndarray) -> np.ndarray[float, float]:
+    def H(self, x: np.ndarray, u: np.ndarray, *args: List) -> np.ndarray[float, float]:
         """ Computes the evaluation of the measurement Jacobian at a specific point in state space. See the measurement function h(state)
         The Jacobian is derived with the help of a symbolic toolbox.
 
@@ -1690,12 +1720,14 @@ class EgoRangeBearing(MeasModel):
     def under_determined(self) -> bool:
         return self._under_determined
     
-    def h(self, x: np.ndarray, u: np.ndarray, lm: np.array) -> np.ndarray:
+    def h(self, x: np.ndarray, u: np.ndarray, *args: List) -> np.ndarray:
+        lm = args[0]
         x_coord = x[:,self._get_coordinates]
         x_head = x[:,self._get_heading]
         return np.concatenate((self.rangeMeas(x_coord, lm),self.bearingMeas(x_coord, x_head, lm)),axis=1)
         
-    def linearize(self, x: np.ndarray, u: np.ndarray, lm: np.ndarray ) -> Tuple[np.ndarray, np.ndarray]:
+    def linearize(self, x: np.ndarray, u: np.ndarray, *args: List ) -> Tuple[np.ndarray, np.ndarray]:
+        lm = args[0]
         return super().linearize(x, u, lm)
 
     def rangeMeas(self, x: np.ndarray, lm: np.ndarray) -> np.ndarray:
@@ -1703,7 +1735,7 @@ class EgoRangeBearing(MeasModel):
     
     def bearingMeas(self, x_pos: np.ndarray, x_head: float, lm: np.ndarray) -> np.ndarray:
         diff = lm - x_pos
-        return (wrappingPi(np.arctan2(diff[:,1,None], diff[:,0,None]), 0))
+        return (wrappingPi(np.arctan2(diff[:,1,None], diff[:,0,None]), x_head))
     
     
     
