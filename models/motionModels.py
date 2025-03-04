@@ -244,7 +244,7 @@ class ConstantVelocity(MotionModel):
     
     
 class TurnModel(MotionModel):
-    def __init__(self, T: float, Q: np.ndarray):
+    def __init__(self, T: float, sigma_V: float, sigma_Omega: float):
         """ Constant polar velocity and turn rate motion model
             States are [x, y, v, theta, w], [x position, y position, velocity, heading, turn rate]
 
@@ -254,7 +254,8 @@ class TurnModel(MotionModel):
             sigma_Omega (float): Noise description on turn rate component
         """
         self._T = T
-        self._Q = Q
+        self._sigma_V = sigma_V
+        self._sigma_Omega = sigma_Omega
         self._nx = 5
         self._nd = 2
         self._nu = 2
@@ -263,6 +264,7 @@ class TurnModel(MotionModel):
                             [T,  0],
                             [0,  0],
                             [0,  T]])
+        self._Q = self._G @ np.diag([self._sigma_V, self._sigma_Omega]) @ self._G.T
         self._state_signature = TURN_MODEL_SIGNATURE
         self._state_unit = TURN_MODEL_STATE_UNIT
         self._rad_sel = self._state_unit == "rad"

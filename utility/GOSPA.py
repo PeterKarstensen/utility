@@ -42,7 +42,7 @@ def GOSPA(x_mat: np.ndarray[np.dtype(GaussianParam), np.dtype(GaussianParam)], y
     for ix in range(nx):
         for iy in range(ny):
             if not m_dist:
-                cost_mat[ix, iy] = np.minimum(np.linalg.norm(x_mat[:,ix] - y_mat[iy].x[:,0]), c)
+                cost_mat[ix, iy] = np.minimum(np.linalg.norm(x_mat[:,ix] - y_mat[iy].x[0,:,0]), c)
             else:
                 val, _, _ = GaussianDensity.mahalanobisDistance(y_mat[iy], x_mat[:,ix,None], rad_sel)
                 cost_mat[ix, iy] = np.minimum(np.sqrt(val), c)

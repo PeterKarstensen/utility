@@ -100,24 +100,41 @@ class GaussianParam:
         self.P_det_computed = False
         
     def appendOptionalInfo(self, other: Dict):
+        # TODO: Write up specific code for appending optional infor where we utilize the Detection
         for idx in range(len(self.opt_info)):
-            for key, item in other[idx].items():
-                if self_item := self.opt_info[idx].get(key, None):
-                    if type(self_item) == dict:
-                        self.opt_info[idx][key] |= item
-                    elif type(self_item) == list:
-                        if item[0] not in self.opt_info[key]:
-                            self.opt_info[idx][key] += item
-                    elif type(self_item) == bool:
-                        self.opt_info[idx][key] = self_item | item
-                    elif type(self_item) == int:
-                        if self.opt_info[idx][key] != item:
-                            # raise Exception("Mismatch in integer")
-                            pass
+            skip_others = False
+            for jdx in range(len(other)):
+                # Check detection first
+                for key, item in other[jdx]["detection"].items():
+                    if self_item := self.opt_info[idx]["detection"].get(key,None):
+                        self_entries = np.sum(self_item[0]._z_entr)
+                        if self_entries < np.sum(other[jdx]["detection"][key][0]._z_entr):
+                            self.opt_info[idx]["detection"][key] = item
+                            self.opt_info[idx]["fuse"][key] = other[jdx]["fuse"][key]
+                            self.opt_info[idx]["m_d"][key] = other[jdx]["m_d"][key]
                     else:
-                        raise Exception("Items not dictionary or list")
-                else:
-                    self.opt_info[idx][key] = item
+                        self.opt_info[idx]["detection"][key] = other[jdx]["detection"][key]
+                        self.opt_info[idx]["fuse"][key] = other[jdx]["fuse"][key]
+                        self.opt_info[idx]["m_d"][key] = other[jdx]["m_d"][key]
+        # # Old code
+        # for idx in range(len(self.opt_info)):
+        #     for key, item in other[idx].items():
+        #         if self_item := self.opt_info[idx].get(key, None):
+        #             if type(self_item) == dict:
+        #                 self.opt_info[idx][key] |= item
+        #             elif type(self_item) == list:
+        #                 if item[0] not in self.opt_info[key]:
+        #                     self.opt_info[idx][key] += item
+        #             elif type(self_item) == bool:
+        #                 self.opt_info[idx][key] = self_item | item
+        #             elif type(self_item) == int:
+        #                 if self.opt_info[idx][key] != item:
+        #                     # raise Exception("Mismatch in integer")
+        #                     pass
+        #             else:
+        #                 raise Exception("Items not dictionary or list")
+        #         else:
+        #             self.opt_info[idx][key] = item
         
     def replaceAddtionalInformation(self, opt_info: Dict):
         for idx in range(len(self.opt_info)):

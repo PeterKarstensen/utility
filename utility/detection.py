@@ -58,18 +58,18 @@ class GLRTUVGaussian:
         self._g = 0
         self._mu = 0
         self._z_ctr = 0
-        self._z_H1 = np.zeros(M_H1)
-        self._entr_H1 = np.zeros(M_H1, dtype=bool)
+        self._z = np.zeros(M_H1)
+        self._z_entr = np.zeros(M_H1, dtype=bool)
         self._q_array = np.zeros(M_H1)
         self._alarm = False
         
     
     def test(self, z: float, dist_sel: bool):
         # Load new values
-        self._z_H1 = np.roll(self._z_H1, -1)
-        self._z_H1[-1] = z
-        self._entr_H1 = np.roll(self._entr_H1, -1)
-        self._entr_H1[-1] = True
+        self._z = np.roll(self._z, -1)
+        self._z[-1] = z
+        self._z_entr = np.roll(self._z_entr, -1)
+        self._z_entr[-1] = True
         self._q_array = np.roll(self._q_array, -1)
         # Choose whether object is FAR or CLOSE to the sensor
         if dist_sel:
@@ -77,9 +77,9 @@ class GLRTUVGaussian:
         else: 
             self._q_array[-1] = self._q_0[0]
         # Maximum Likelihood Estimation of the signals mean
-        self._mu_H1 = 1/np.sum(self._entr_H1)*np.sum(self._z_H1[self._entr_H1]/np.sqrt(self._q_array[self._entr_H1]))
+        self._mu_H1 = 1/np.sum(self._z_entr)*np.sum(self._z[self._z_entr]/np.sqrt(self._q_array[self._z_entr]))
         # Decision statistics
-        self._g = 1/2 *  np.sum(self._entr_H1) * np.power(self._mu_H1, 2)
+        self._g = 1/2 *  np.sum(self._z_entr) * np.power(self._mu_H1, 2)
         # Determine if there is an alarm
         if self._g > self._h: 
             self._alarm = True
@@ -89,7 +89,55 @@ class GLRTUVGaussian:
     
     def checkAlarm(self):
         return self._alarm
+    
+    
+
+class GLRTUVGaussianTwoWindows:
+    def __init__(self, d: int, h: float, M: int, M_H0: np.ndarray, M_H1: np.ndarray):
+        self._d = d
+        self._M = M
+        self._M_H0 = M_H0
+        self._M_H1 = M_H1
+        self._M_H0_size = np.sum(M_H0)
+        self._M_H1_size = np.sum(M_H1)
+        self._h = h
+        self._z = np.zeros(M)
+        self._z_entr = np.zeros(M)
+        self._alarm = False
+        self._once_alarm = False
+        self._q_H0 = 0
+        
+    
+    def test(self, z: float, dummy: float):
+        # Add observation to vector
+        self._z = np.roll(self._z, -1)
+        self._z[-1] = z
+        self._z_entr = np.roll(self._z_entr, -1)
+        self._z_entr[-1] = 1
+        # Compute variance
+        z_entr_H0 = self._z[self._M_H0]
+        if np.sum(self._z_entr[self._M_H0]) > z_entr_H0.size/2:
+            self._mu_H0, q_H0 = weightedAvgAndStd(self._z[self._M_H0], self._z_entr[self._M_H0]) 
+        else:
+            return 0, False
+        if not self._once_alarm:
+            self._q_H0 = q_H0
+        # Maximum Likelihood Estimation of the signals mean
+        mu_H1 = 1/np.sum(self._M_H1_size)*np.sum(self._z[self._M_H1]/np.sqrt(self._q_H0))
+        # Decision statistics
+        g = 1/2 * np.sum(self._M_H1_size) * np.power(mu_H1, 2)
+        if g < 0:
+            print("yo")
+        if g > self._h: 
+            self._alarm = True
+            self._once_alarm = True
+        else:
+            self._alarm = False
+        return g, self._alarm
+
                         
+    def checkAlarm(self):
+        return self._alarm
 
         
         
