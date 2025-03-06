@@ -232,17 +232,18 @@ class GaussianDensity:
     
     
     @staticmethod
-    def mixtureReduction(w: np.ndarray, states: List[GaussianParam], threshold: float, rad_sel: np.ndarray, no_birth_model: int=None) \
+    def mixtureReduction(w: np.ndarray, states: List[GaussianParam], unmatched_vec: np.ndarray, threshold: float, rad_sel: np.ndarray, no_birth_model: int=None) \
             -> Tuple[np.ndarray, List[GaussianParam], int]:
         
         w_len = len(w)
         if w_len <= 1:
-            return w, states, 0
+            return w, states, unmatched_vec, 0
         
         birth_model_used = 0
         eps = np.finfo(float).eps
         states_hat: GaussianParam = GaussianParam(np.zeros((0,states.nx, 1)), np.zeros((0, states.nx, states.nx)))
         w_hat = np.array([])
+        unmatched_hat = np.array([], dtype=bool)
         
         I = np.arange(0, w_len)
         el = 1
@@ -264,12 +265,13 @@ class GaussianDensity:
                 
             w_hat = np.append(w_hat, w_hat_temp)
             states_hat.extend(states_hat_temp)
+            unmatched_hat = np.append(unmatched_hat, np.sum(unmatched_vec[I_subset], dtype=bool))
             
             I = np.setdiff1d(I, I_subset)
             
             w[I_subset] = np.log(eps)
             el = el + 1
-        return w_hat, states_hat, birth_model_used
+        return w_hat, states_hat, unmatched_hat, birth_model_used
             
             
     @staticmethod

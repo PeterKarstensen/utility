@@ -255,10 +255,12 @@ class GGIWParam:
 class PPP:
     w: np.ndarray[float, float]
     density: Union[GaussianParam,GGIWParam]
+    matched: np.ndarray = None
     _size: int = 0
     
     def __post_init__(self):
         self._size = len(self.w)
+        self.matched = np.zeros(self.w.size, dtype=bool)
     
     def __add__(self, other: "PPP"):
         self.w = np.append(self.w, other.w)
@@ -268,6 +270,7 @@ class PPP:
     def addComponents(self, w: Union[float, np.ndarray], states: Union[GaussianParam,GGIWParam]):
         self.w = np.append(self.w, w)
         self.density.extend(states)
+        self.matched = np.append(self.matched, np.zeros(w.size, dtype=bool))
         self._size += len(self.w)
     
     def delete(self, idx: slice):
