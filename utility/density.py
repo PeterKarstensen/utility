@@ -38,18 +38,20 @@ class GaussianDensity:
             State: Prior in update step
         """
         _, _, _, F, G, G_d = motion_model.linearize(state.x, u)
+        P_kk = F @ state.P @ np.transpose(F, axes=(0,2,1))
         state_pred = GaussianParam(
                            motion_model.f(state.x, u),
-                           F @ state.P @ np.transpose(F, axes=(0,2,1)) + motion_model.Q
+                           P_kk + motion_model.Q
                           )
         state_pred.resetPInv()
         state_pred.resetDet()
         state_pred.replaceAddtionalInformation(state.opt_info)
+        
         for idx in range(len(state_pred.opt_info)):
             if fusion_status := state_pred.opt_info[idx].get(FUSION, False):
                 for neighbour in fusion_status.keys():
                     state_pred.opt_info[idx][FUSION][neighbour] = False
-        return state_pred
+        return state_pred, P_kk
     
     @staticmethod
     def computePredictedPriorParameters(state_pred: GaussianParam, meas_model: Union[Dict[MeasModel, MeasModel], MeasModel],
