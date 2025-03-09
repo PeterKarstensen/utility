@@ -1704,7 +1704,7 @@ class EgoRangeBearing(MeasModel):
     
     def bearingMeas(self, x_pos: np.ndarray, x_head: float, lm: np.ndarray) -> np.ndarray:
         diff = lm - x_pos
-        return (wrappingPi(np.arctan2(diff[:,1,None], diff[:,0,None]), 0))
+        return (wrappingPi(np.arctan2(diff[:,1,None], diff[:,0,None]), x_head))
     
     
     
