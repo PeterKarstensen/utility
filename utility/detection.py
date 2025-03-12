@@ -50,10 +50,11 @@ class GLRTMVGaussian:
             
             
 class GLRTUVGaussian:
-    def __init__(self, q_0: float, M_H1: int, h: float):
+    def __init__(self, q_0: float, M_H1: int, h: float, h_return: float):
         self._q_0 = q_0
         self._M_H1 = M_H1
         self._h = h
+        self._h_return = h_return
         # self._q = q
         self._g = 0
         self._mu = 0
@@ -64,7 +65,7 @@ class GLRTUVGaussian:
         self._alarm = False
         
     
-    def test(self, z: float, dist_sel: bool):
+    def test(self, z: float, dist_sel: bool, alarm_present: bool):
         # Load new values
         self._z = np.roll(self._z, -1)
         self._z[-1] = z
@@ -81,11 +82,14 @@ class GLRTUVGaussian:
         # Decision statistics
         self._g = 1/2 *  np.sum(self._z_entr) * np.power(self._mu_H1, 2)
         # Determine if there is an alarm
-        if self._g > self._h: 
+        h_used = self._h
+        if alarm_present:
+            h_used = self._h_return
+        if self._g > h_used: 
             self._alarm = True
         else:
             self._alarm = False
-        return self._g, self._alarm
+        return self._g, self._mu_H1, self._alarm
     
     def checkAlarm(self):
         return self._alarm
@@ -93,7 +97,7 @@ class GLRTUVGaussian:
     
 
 class GLRTUVGaussianTwoWindows:
-    def __init__(self, d: int, h: float, M: int, M_H0: np.ndarray, M_H1: np.ndarray):
+    def __init__(self, d: int, h: float, h_return: float, M: int, M_H0: np.ndarray, M_H1: np.ndarray):
         self._d = d
         self._M = M
         self._M_H0 = M_H0
@@ -101,6 +105,7 @@ class GLRTUVGaussianTwoWindows:
         self._M_H0_size = np.sum(M_H0)
         self._M_H1_size = np.sum(M_H1)
         self._h = h
+        self._h_return = h_return
         self._z = np.zeros(M)
         self._z_entr = np.zeros(M)
         self._alarm = False
@@ -108,7 +113,7 @@ class GLRTUVGaussianTwoWindows:
         self._q_H0 = 0
         
     
-    def test(self, z: float, dummy: float):
+    def test(self, z: float, dummy: float, alarm_present: bool):
         # Add observation to vector
         self._z = np.roll(self._z, -1)
         self._z[-1] = z
@@ -119,21 +124,22 @@ class GLRTUVGaussianTwoWindows:
         if np.sum(self._z_entr[self._M_H0]) > z_entr_H0.size/2:
             self._mu_H0, q_H0 = weightedAvgAndStd(self._z[self._M_H0], self._z_entr[self._M_H0]) 
         else:
-            return 0, False
+            return 0, np.nan, False
         if not self._once_alarm:
             self._q_H0 = q_H0
         # Maximum Likelihood Estimation of the signals mean
         mu_H1 = 1/np.sum(self._M_H1_size)*np.sum(self._z[self._M_H1]/np.sqrt(self._q_H0))
         # Decision statistics
         g = 1/2 * np.sum(self._M_H1_size) * np.power(mu_H1, 2)
-        if g < 0:
-            print("yo")
-        if g > self._h: 
+        h_used = self._h
+        if alarm_present:
+            h_used = self._h_return
+        if g > h_used: 
             self._alarm = True
             self._once_alarm = True
         else:
             self._alarm = False
-        return g, self._alarm
+        return g, mu_H1, self._alarm
 
                         
     def checkAlarm(self):
