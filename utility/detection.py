@@ -3,7 +3,7 @@ from typing import Tuple
 import numpy as np
 from scipy.stats import norm
 
-def weightedAvgAndStd(values: np.ndarray, weights: np.ndarray) -> Tuple[float, float]:
+def weightedAvgAndVar(values: np.ndarray, weights: np.ndarray) -> Tuple[float, float]:
     """
     Return the weighted average and standard deviation.
 
@@ -12,7 +12,7 @@ def weightedAvgAndStd(values: np.ndarray, weights: np.ndarray) -> Tuple[float, f
     average = np.average(values, weights=weights)
     # Fast and numerically precise:
     variance = np.average((values-average)**2, weights=weights)
-    return average, np.sqrt(variance)
+    return average, variance
 
 
 class GLRTMVGaussian:
@@ -121,16 +121,16 @@ class GLRTUVGaussianTwoWindows:
         self._z_entr[-1] = 1
         # Compute variance
         z_entr_H0 = self._z[self._M_H0]
-        if np.sum(self._z_entr[self._M_H0]) > z_entr_H0.size/2:
-            self._mu_H0, q_H0 = weightedAvgAndStd(self._z[self._M_H0], self._z_entr[self._M_H0]) 
+        if np.sum(self._z_entr[self._M_H0]) >= z_entr_H0.size:
+            self._mu_H0, q_H0 = weightedAvgAndVar(self._z[self._M_H0], self._z_entr[self._M_H0]) 
         else:
             return 0, np.nan, False
         if not self._once_alarm:
             self._q_H0 = q_H0
         # Maximum Likelihood Estimation of the signals mean
-        mu_H1 = 1/np.sum(self._M_H1_size)*np.sum(self._z[self._M_H1]/np.sqrt(self._q_H0))
+        mu_H1 = np.mean(self._z[self._M_H1])
         # Decision statistics
-        g = 1/2 * np.sum(self._M_H1_size) * np.power(mu_H1, 2)
+        g = self._M_H1_size/(2*self._q_H0) * (mu_H1**2)
         h_used = self._h
         if alarm_present:
             h_used = self._h_return

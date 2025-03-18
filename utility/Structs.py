@@ -63,9 +63,11 @@ class GaussianParam:
         if type(_slice) == int or type(_slice) == np.int64:
             self.x[_slice,:] = other.x
             self.P[_slice,:,:] = other.P
+            self.opt_info[_slice] = other.opt_info
         else:
             self.x[_slice,:] = other.x
             self.P[_slice,:,:] = other.P
+            self.opt_info[_slice] = other.opt_info
     
     def dist(self, other: "GaussianParam", dims: np.ndarray = None):
         if dims != None:

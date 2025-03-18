@@ -206,8 +206,6 @@ class RadarRangeBearing(ABC):
                 _, in_fov = self.inFOV(self._state.x[None,None,:2], object_Data.states[None,None,i,:2,k,None])
                 if in_fov.flatten():
                     meas_gen[i] = RNG.uniform() <= self._P_D
-                    if not meas_gen[i]:
-                        print("YO")
         meas_gen_no = np.sum(meas_gen)
         N_c = RNG.poisson(self._lambda_c)
         meas = np.zeros((meas_gen_no+N_c, self._meas_model.nz, 1))
