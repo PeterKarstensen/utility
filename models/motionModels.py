@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.signal import cont2discrete
 import casadi as cs
+from acados_template import AcadosModel
 
 from utility.utility.geometry import ROTM, ROTMQuaternion, rotationalVelocityTransformQuaternions, rotationalVelocityTransformZYX
 from utility.utility.finiteDifference import JacobianFD
@@ -420,6 +421,35 @@ class TurnModel(MotionModel):
     
     def G(self, x: np.ndarray, u: np.array) -> np.array:
         return self._G
+    
+    
+    def createAcadosModel(self):
+        model = AcadosModel()
+        # Define state variables
+        x = cs.SX.sym("x")         # Position x
+        y = cs.SX.sym("y")         # Position y
+        theta = cs.SX.sym("theta") # Heading angle
+        v = cs.SX.sym("v")         # Linear velocity (control)
+        omega = cs.SX.sym("omega") # Angular velocity (control)
+        a = cs.SX.sym("a")
+        omega_dot = cs.SX.sym("omega_dot")
+
+        # State and control vectors
+        x_state = cs.vertcat(x, y, v, theta, omega)
+        u_control = cs.vertcat(a, omega_dot)
+
+        # Dynamics equations
+        x_k1 = cs.vertcat(x + self._T * v * cs.SX.cos(theta),  # x_{k+1}
+                    y + self._T * v * cs.SX.sin(theta),  # y_{k+1}
+                    v + self._T * a,                  # v_{k+1}
+                    theta + self._T * omega,            # theta_{k+1}
+                    omega + self._T * omega_dot)        # omega_{k+1}
+        # Set model
+        model.x = x_state
+        model.u = u_control
+        model.disc_dyn_expr = x_k1  # Explicit dynamics
+        model.name = "unicycle_model"
+        return model
     
     
     

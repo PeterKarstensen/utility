@@ -1,11 +1,16 @@
 # Byte-compiled / optimized / DLL files
 **/__pycache__/
+__pycache__/
 *.py[cod]
 *$py.class
 *pyc
 
 # C extensions
 *.so
+
+# Acados code
+c_generated_code/
+acados_*.json
 
 # Distribution / packaging
 .Python
