@@ -423,7 +423,7 @@ class TurnModel(MotionModel):
         return self._G
     
     
-    def createAcadosModel(self, KW: int):
+    def createAcadosModel(self):
         model = AcadosModel()
         # Define state variables
         x = cs.SX.sym("x")         # Position x
@@ -448,7 +448,7 @@ class TurnModel(MotionModel):
         model.x = x_state
         model.u = u_control
         model.disc_dyn_expr = x_k1  # Explicit dynamics
-        model.name = "unicycle_model_KW_" + str(KW)
+        model.name = "unicycle_model"
         return model
     
     
