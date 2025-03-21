@@ -63,7 +63,7 @@ class GaussianParam:
         if type(_slice) == int or type(_slice) == np.int64:
             self.x[_slice,:] = other.x
             self.P[_slice,:,:] = other.P
-            self.opt_info[_slice] = other.opt_info
+            self.opt_info[_slice] = other.opt_info[0]
         else:
             self.x[_slice,:] = other.x
             self.P[_slice,:,:] = other.P
