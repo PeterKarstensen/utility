@@ -5,9 +5,9 @@ FOURPOLYGON = 4
 
 def ROTM2D(angle: np.ndarray) -> np.ndarray:
     R = np.zeros((angle.size, 2, 2))
-    R[:,[0,1],[0,1]] = np.repeat(cos(angle)[:,None], 2, axis=1)
-    R[:,0,1] = -sin(angle)
-    R[:,1,0] =  sin(angle)
+    R[:,[0,1],[0,1]] = np.repeat(cos(angle), 2, axis=1)
+    R[:,[0,1],[1,0]] = np.repeat(sin(angle), 2, axis=1)
+    R[:,0,1] = -R[:,0,1]
     return R
 
 def ROTM(angles: np.ndarray[float, float]) -> np.ndarray:
