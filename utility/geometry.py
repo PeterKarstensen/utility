@@ -166,7 +166,7 @@ def wrappingPi(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     
 def subtractState(s0x: np.ndarray, s1x: np.ndarray, rad_sel: np.ndarray) -> np.ndarray:
     # Handle states with radians as units
-    n, nx, _ = s0x.shape
+    n, nx, _ = s1x.shape
     x_diff = np.zeros((n, nx, 1))
     # Radian subtraction
     x_diff[:,rad_sel] = wrappingPi(s0x[:,rad_sel], s1x[:,rad_sel])
