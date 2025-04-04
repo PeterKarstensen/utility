@@ -10,6 +10,20 @@ def ROTM2D(angle: np.ndarray) -> np.ndarray:
     R[:,0,1] = -R[:,0,1]
     return R
 
+def ROTM2DDiff(angle: np.ndarray, angleDiff) -> np.ndarray:
+    R = np.zeros((angle.size, 2, 2))
+    R[:,[0,1],[1,0]] = np.repeat( np.cos(angle), 2, axis=1)
+    R[:,[0,1],[0,1]] = np.repeat(-np.sin(angle), 2, axis=1)
+    R[:,0,1] = -R[:,0,1]
+    return R*angleDiff[:,:,None]
+
+def ROTM2DTransposeDiff(angle: np.ndarray, angleDiff) -> np.ndarray:
+    R = np.zeros((angle.size, 2, 2))
+    R[:,[0,1],[1,0]] = np.repeat( np.cos(angle), 2, axis=1)
+    R[:,[0,1],[0,1]] = np.repeat(-np.sin(angle), 2, axis=1)
+    R[:,1,0] = -R[:,1,0]
+    return R*angleDiff[:,:,None]
+
 def ROTM(angles: np.ndarray[float, float]) -> np.ndarray:
     """ Computes the roll-pitch-yaw (XYZ) rotation matrix given the three angles. The angles are denoted as phi(tx), theta(ty) and psi(tz).
     
