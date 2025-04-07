@@ -466,7 +466,7 @@ class TurnModel(MotionModel):
     
     
 class TurnModelHolonomic(MotionModel):
-    def __init__(self, T: float, sigma_Vx: float, sigma_Vy: float, sigma_Omega: float):
+    def __init__(self, T: float, Q: np.ndarray):
         """ Constant polar velocity and turn rate motion model
             States are [x, y, v, theta, w], [x position, y position, velocity, heading, turn rate]
 
@@ -476,9 +476,6 @@ class TurnModelHolonomic(MotionModel):
             sigma_Omega (float): Noise description on turn rate component
         """
         self._T = T
-        self._sigma_Vx = sigma_Vx
-        self._sigma_Vy = sigma_Vy
-        self._sigma_Omega = sigma_Omega
         self._nx = 6
         self._nd = 2
         self._nu = 3
@@ -488,7 +485,7 @@ class TurnModelHolonomic(MotionModel):
                             [0, T, 0],
                             [0, 0, 0],
                             [0, 0, T]])
-        self._Q = self._G @ np.diag([self._sigma_Vx, self._sigma_Vy, self._sigma_Omega]) @ self._G.T
+        self._Q = Q
         self._state_signature = TURN_MODEL_HOLONOMIC_INPUT_SIGNATURE
         self._state_unit = TURN_MODEL_HOLONOMIC_STATE_UNIT
         self._rad_sel = self._state_unit == "rad"
