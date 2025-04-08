@@ -299,7 +299,8 @@ class GaussianDensity:
             return val, x_diff, temp_P
         else:
             x_diff = subtractState(s0.x, s1.x, rad_sel)
-            val = (np.transpose(x_diff.T[:,:,None], axes=(0,2,1)) @ (np.linalg.inv(s0.P) @ x_diff.T[:,:,None])).flatten()
+            # val = (np.transpose(x_diff.T[:,:,None], axes=(0,2,1)) @ (np.linalg.inv(s0.P) @ x_diff.T[:,:,None])).flatten()
+            val = (np.transpose(x_diff, axes=(0,2,1)) @ np.linalg.inv(s0.P) @ x_diff).flatten()
             return val, x_diff, None
 
         

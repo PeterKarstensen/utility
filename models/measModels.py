@@ -1844,10 +1844,7 @@ class Measurement:
         
     
     def returnByOrigin(self, origins: np.ndarray[str]) -> "Measurement":
-        selected = self.origin == origins
-        if len(selected.shape) == 1:
-            selected = np.expand_dims(selected, axis=0)
-        origin_present = np.sum(selected, axis=0, dtype=bool)
+        origin_present = np.in1d(self.origin, origins)
         meas_model = self.measurement_model[origin_present]
         z_sel = np.zeros(len(self.z), dtype=bool)
         z_tail = 0
