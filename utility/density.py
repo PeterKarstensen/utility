@@ -206,25 +206,17 @@ class GaussianDensity:
     
     
     @staticmethod
-    def momentMatching(w: np.ndarray, states: GaussianParam, rad_sel: np.ndarray) -> GaussianParam:
-        n, nx, _ = states.x.shape
+    def momentMatching(w: np.ndarray, states: GaussianParam) -> GaussianParam:
         w_len = len(w)
         if w_len == 1:
             return states
         
         w_dec = np.exp(w)
-        x = np.zeros((1,nx,1))
         w_dec_sum = np.sum(w_dec)
-        # Wrap radians in [0,2pi) and store the total heading
-        rad_temp = states.x[:,rad_sel,:] % (2*np.pi)
-        rad_period = np.max(np.floor(states.x[:,rad_sel,:] /(2*np.pi)),axis=0)
         # Compute x
-        x[:,~rad_sel,:] = (np.sum(w_dec[:,None,None]*states.x[:,~rad_sel,:], axis=0,keepdims=True)/w_dec_sum)
-        x[:, rad_sel,:] = (np.sum(w_dec[:,None,None]*rad_temp              , axis=0,keepdims=True)/w_dec_sum)
+        x = np.sum(w_dec[:,None,None]*states.x, axis=0,keepdims=True)/w_dec_sum
         # Compute spread
         temp = x - states.x
-        # Now, offset the period of the radians
-        x[:,rad_sel,:] += rad_period[None,:]*(2*np.pi)
         # Compute covariance
         P = np.sum(w_dec[:,None,None]*(states.P + temp @ np.transpose(temp, axes=[0,2,1])),axis=0, keepdims=True)/w_dec_sum
         state = GaussianParam(x, P)
@@ -260,7 +252,7 @@ class GaussianDensity:
                 birth_model_used += np.sum(criteria)
             
             temp, w_hat_temp = normalizeLogWeights(w[I_subset])
-            states_hat_temp = GaussianDensity.momentMatching(temp, states[I_subset], rad_sel)
+            states_hat_temp = GaussianDensity.momentMatching(temp, states[I_subset])
             
             if w_hat_temp > 0:
                 w_hat_temp = 0
