@@ -1789,15 +1789,28 @@ class EgoRange(MeasModel):
     def under_determined(self) -> bool:
         return self._under_determined
     
-    def h(self, x: np.ndarray, u: np.ndarray, lm: np.array) -> np.ndarray:
-        x_coord = x[self._get_coordinates,:]
-        return np.array([self.rangeMeas(x_coord, lm)])
+    def h(self, x: np.ndarray, u: np.ndarray, lm: np.ndarray) -> np.ndarray:
+        x_coord = x[:,self._get_coordinates]
+        return self.rangeMeas(x_coord, lm)
+    
+    def H(self, x: np.ndarray, lm: np.ndarray) -> np.ndarray:
+        x_temp = x[:,self._get_coordinates]
+        n, _, _ = x_temp.shape
+        H = np.zeros((n, self._nz, self._nx))
+        H[:, 0, 0] = (x_temp[:,0,0] - lm[:,0])/(self.rangeMeas(x_temp, lm).flatten())
+        H[:, 0, 1] = (x_temp[:,1,0] - lm[:,1])/(self.rangeMeas(x_temp, lm).flatten())
+        return H
         
+    def D(self, x: np.ndarray, u: np.ndarray, lm: np.ndarray):
+        x_temp = x[:,self._get_coordinates]
+        n, _, _ = x_temp.shape
+        return np.zeros((n, self._nz, u.shape[1]))
+    
     def linearize(self, x: np.ndarray, u: np.ndarray, lm: np.ndarray ) -> Tuple[np.ndarray, np.ndarray]:
-        return super().linearize(x, u, lm)
+        return self.H(x, lm), self.D(x, u, lm)
 
     def rangeMeas(self, x: np.ndarray, lm: np.ndarray) -> np.ndarray:
-        return np.linalg.norm(x - lm, axis=0)
+        return np.linalg.norm(x - lm, axis=1, keepdims=True)
     
 
 MeasZ = "z"
