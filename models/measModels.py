@@ -26,6 +26,7 @@ CONSTANT_VELOCITY_MEAS_DIM_3D = len(CONSTANT_VELOCITY_MEAS_3D_SIGNATURE)
 CONSTANT_VELOCITY_MEAS_2D_OUTPUT_UNIT = np.array(["m", "m"], dtype=str)
 CONSTANT_VELOCITY_MEAS_3D_OUTPUT_UNIT = np.array(["m", "m", "m"], dtype=str)
 RANGE_BEARING_OUTPUT_UNIT = np.array(["m", "rad"], dtype=str)
+RANGE_AOA_DOA_OUTPUT_UNIT = np.array(["m", "rad", "rad"], dtype=str)
 RANGE_OUTPUT_UNIT = np.array(["m"], dtype=str)
 RANGE_OUTPUT_2UNIT = np.array(["m", "m"], dtype=str)
 LINE_OUTPUT_UNIT = np.array(["m", "m", "rad"], dtype=str)
@@ -1667,6 +1668,84 @@ class mmWaveLineSimple(mmWaveScatter):
 ### -------------------------------------------------------------------------------------------------------------------------------- ###
 ### -------------------------------------------------------------------------------------------------------------------------------- ###
 
+class EgoRange_AOA_DOA(MeasModel):
+    def __init__(self, sigma_r: float, sigma_AOA: float, sigma_DOA: float, state_signature: np.ndarray):
+        # Store noise info
+        self._sigma_r = sigma_r
+        self._sigma_AOA = sigma_AOA
+        self._sigma_DOA = sigma_DOA
+        # Define unit of output
+        self._output_unit = RANGE_AOA_DOA_OUTPUT_UNIT
+        # Define selector vector for radians
+        self._radian_sel = self._output_unit == "rad"
+        # Get indices of where x and y are in the state-vector
+        self._state_signature = state_signature
+        self._get_heading = self._state_signature == "theta"
+        state_info: np.ndarray = self._state_signature == CONSTANT_VELOCITY_MEAS_3D_SIGNATURE
+        self._get_coordinates = state_info.any(axis=0)
+        # Define constanst
+        self._nx = len(state_signature)
+        self._nz = 3
+        self._R: np.ndarray = np.array([[np.power(self._sigma_r, 2),   0, 0],
+                                        [0, np.power(self._sigma_AOA, 2), 0],
+                                        [0, 0, np.power(self._sigma_DOA, 2)]])
+        self._under_determined = False
+        
+    @property
+    def nx(self) -> int:
+        return self._nx
+    
+    @property
+    def nz(self) -> int:
+        return self._nz
+
+    @property
+    def invertOrder(self) -> bool:
+        return False
+    
+    @property
+    def R(self) -> np.ndarray:
+        return self._R
+    
+    @property
+    def state_signature(self) -> int:
+        return self._state_signature
+    
+    @property
+    def output_unit(self) -> np.array:
+        return self._output_unit    
+    
+    @property
+    def radian_sel(self) -> np.array:
+        return self._radian_sel
+    
+    @property
+    def under_determined(self) -> bool:
+        return self._under_determined
+    
+    def h(self, x: np.ndarray, u: np.ndarray, *args: List) -> np.ndarray:
+        lm = args[0]
+        x_coord = x[:,self._get_coordinates]
+        x_head = x[:,self._get_heading]
+        return np.concatenate((self.rangeMeas(x_coord, lm),self.bearingMeas(x_coord, x_head, lm)),axis=1)
+        
+    def linearize(self, x: np.ndarray, u: np.ndarray, *args: List ) -> Tuple[np.ndarray, np.ndarray]:
+        lm = args[0]
+        return super().linearize(x, u, lm)
+
+    def rangeMeas(self, x: np.ndarray, lm: np.ndarray) -> np.ndarray:
+        return np.linalg.norm(x - lm, axis=1, keepdims=True)
+    
+    def bearingMeas(self, x_pos: np.ndarray, x_head: float, lm: np.ndarray) -> np.ndarray:
+        n, _, _ = x_pos.shape
+        diff = lm - x_pos
+        ang = np.arctan2(diff[:,1,None], diff[:,0,None])
+        AOA_DOA = np.zeros((n, 2, 1))
+        AOA_DOA[:,0,:] = np.squeeze(wrappingPi(np.pi + ang, x_head), axis=2)
+        AOA_DOA[:,1,:] = np.squeeze(ang, axis=2)
+        return AOA_DOA
+
+
 class EgoRangeBearing(MeasModel):
     def __init__(self, sigma_r: float, sigma_b: float, state_signature: np.ndarray):
         # Store noise info
@@ -1735,7 +1814,7 @@ class EgoRangeBearing(MeasModel):
     
     def bearingMeas(self, x_pos: np.ndarray, x_head: float, lm: np.ndarray) -> np.ndarray:
         diff = lm - x_pos
-        return (wrappingPi(np.arctan2(diff[:,1,None], diff[:,0,None]), x_head))
+        return (wrappingPi(np.pi + np.arctan2(diff[:,1,None], diff[:,0,None]), x_head))
     
     
     
@@ -1842,28 +1921,19 @@ class Measurement:
     def add(self, origin: str, measurement_model: MeasModel, meas: np.ndarray):
         self.origin = np.append(self.origin, origin)
         self.measurement_model = np.append(self.measurement_model, measurement_model)
-        self.z = np.append(self.z, meas)
+        self.z = np.concatenate((self.z, meas), axis=1)
         
     def addMeasurement(self, other: "Measurement") -> "Measurement":
         self.origin = np.append(self.origin, other.origin)
         self.measurement_model = np.append(self.measurement_model, other.measurement_model)
-        self.z = np.append(self.z, other.z)
+        self.z = np.concatenate((self.z, other.z), axis=1)
         
     def __get_item__(self, _slice) -> "Measurement":
-        return Measurement(self.z[_slice], self.origin[_slice], self.measurement_model[_slice])
+        return Measurement(self.z[:,_slice], self.origin[_slice], self.measurement_model[_slice])
     
     def __add__(self, other: "Measurement") -> "Measurement":
-        return Measurement(np.append(self.z, other.z), np.append(self.origin, other.origin), np.append(self.measurement_model, other.measurement_model))
+        return Measurement(np.concatenate((self.z, other.z), axis=1), np.append(self.origin, other.origin), np.append(self.measurement_model, other.measurement_model))
         
-    
     def returnByOrigin(self, origins: np.ndarray[str]) -> "Measurement":
         origin_present = np.in1d(self.origin, origins)
-        meas_model = self.measurement_model[origin_present]
-        z_sel = np.zeros(len(self.z), dtype=bool)
-        z_tail = 0
-        for use_meas, meas_model in zip(origin_present, self.measurement_model):
-            z_head = z_tail + meas_model.nz
-            z_sel[z_tail:z_head] = use_meas
-            z_tail = z_head
-        z_returned = self.z[z_sel]
-        return Measurement(z_returned, self.origin[origin_present], self.measurement_model[origin_present])
+        return Measurement(self.z[:, origin_present], self.origin[origin_present], self.measurement_model[origin_present])
