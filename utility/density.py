@@ -840,6 +840,17 @@ def kernelSampleGeneration(states: np.ndarray, D: np.ndarray, h: float, N_old: i
 
 
 
+
+
+def binomApproxPoissonBinom(pi):
+    # Use the total variation to determine whether the approximation is good
+    # Compute the probability of the Binomial distribution
+    n, _, _ = pi.shape
+    p = np.mean(pi, axis=0)
+    q = 1 - p
+    return 1 - 1/(n*p*q)*np.sum((pi - p)**2, axis=0)
+    
+
 """
 [1] Poisson Multi-Bernoulli Mixture Conjugate Prior for Multiple Extended Target Filtering, Granström et al., 
     IEEE TRANSACTIONS ON AEROSPACE AND ELECTRONIC SYSTEMS VOL. 56, NO. 1 FEBRUARY 2020

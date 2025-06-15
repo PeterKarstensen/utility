@@ -1727,14 +1727,30 @@ class EgoRange_AOA_DOA(MeasModel):
         lm = args[0]
         x_coord = x[:,self._get_coordinates]
         x_head = x[:,self._get_heading]
-        return np.concatenate((self.rangeMeas(x_coord, lm),self.bearingMeas(x_coord, x_head, lm)),axis=1)
+        ret_val = np.zeros((x.shape[0], self.nz, 1))
+        ret_val[:,0,:] = self.rangeMeas(x_coord, lm)
+        ret_val[:,1,:] = self.aoaMeas(x_coord, x_head, lm)
+        ret_val[:,2,:] = self.aodMeas(x_coord, lm)
+        return ret_val
         
     def linearize(self, x: np.ndarray, u: np.ndarray, *args: List ) -> Tuple[np.ndarray, np.ndarray]:
         lm = args[0]
         return super().linearize(x, u, lm)
 
     def rangeMeas(self, x: np.ndarray, lm: np.ndarray) -> np.ndarray:
-        return np.linalg.norm(x - lm, axis=1, keepdims=True)
+        return np.linalg.norm(x - lm, axis=1)
+    
+    def aoaMeas(self, x_pos: np.ndarray, x_head: float, lm: np.ndarray) -> np.ndarray:
+        n, _, _ = x_pos.shape
+        diff = lm - x_pos
+        ang = np.arctan2(diff[:,1,None], diff[:,0,None])
+        return np.squeeze(wrappingPi(np.pi + ang, x_head), axis=2)
+    
+    def aodMeas(self, x_pos: np.ndarray, lm: np.ndarray) -> np.ndarray:
+        n, _, _ = x_pos.shape
+        diff = lm - x_pos
+        return np.arctan2(diff[:,1], diff[:,0])
+        
     
     def bearingMeas(self, x_pos: np.ndarray, x_head: float, lm: np.ndarray) -> np.ndarray:
         n, _, _ = x_pos.shape
