@@ -18,19 +18,11 @@ PREVIOUS_ORIGIN = "prev_origin"
 class GaussianParam:
     x: np.ndarray = np.array([])
     P: np.ndarray = np.array([])
-    opt_info: List = dataclasses.field(default_factory=list)
     P_inv_computed = False
     P_inv: np.ndarray = np.array([])
     P_det_computed = False
     P_det: float = 0
     
-    def __post_init__(self):
-        if len(self.opt_info) < 1:
-            self.opt_info = [dict() for _ in range(self.n)]
-            for idx in range(self.n):
-                self.opt_info[idx][FUSION] = dict()
-                self.opt_info[idx][MAHAL_DIST] = dict()
-                self.opt_info[idx][DETECTION] = dict()
     
     @property
     def n(self):
@@ -50,24 +42,20 @@ class GaussianParam:
         if type(_slice) == int or type(_slice) == np.int64:
             x = self.x[None,_slice, :]
             P = self.P[None, _slice, :, :]
-            opt_info = [self.opt_info[_slice]]
             n = 1
         else:
             x = self.x[_slice,:]
             P = self.P[_slice, :, :]
             n,_,_ = x.shape
-            opt_info = np.array(self.opt_info, dtype=object)[_slice].tolist()
-        return GaussianParam(x, P, opt_info)
+        return GaussianParam(x, P)
     
     def __setitem__(self, _slice, other: "GaussianParam"):
         if type(_slice) == int or type(_slice) == np.int64:
             self.x[_slice,:] = other.x
             self.P[_slice,:,:] = other.P
-            self.opt_info[_slice] = other.opt_info[0]
         else:
             self.x[_slice,:] = other.x
             self.P[_slice,:,:] = other.P
-            self.opt_info[_slice] = other.opt_info
     
     def dist(self, other: "GaussianParam", dims: np.ndarray = None):
         if dims != None:
@@ -100,92 +88,18 @@ class GaussianParam:
             
     def resetDet(self):
         self.P_det_computed = False
-        
-    def appendOptionalInfo(self, other: Dict):
-        # TODO: Write up specific code for appending optional infor where we utilize the Detection
-        for idx in range(len(self.opt_info)):
-            skip_others = False
-            for jdx in range(len(other)):
-                # Check detection first
-                for key, item in other[jdx]["detection"].items():
-                    if self_item := self.opt_info[idx]["detection"].get(key,None):
-                        self_entries = np.sum(self_item[0]._z_entr)
-                        if self_entries < np.sum(other[jdx]["detection"][key][0]._z_entr):
-                            self.opt_info[idx]["detection"][key] = item
-                            self.opt_info[idx]["fuse"][key] = other[jdx]["fuse"][key]
-                            self.opt_info[idx]["m_d"][key] = other[jdx]["m_d"][key]
-                    else:
-                        self.opt_info[idx]["detection"][key] = other[jdx]["detection"][key]
-                        self.opt_info[idx]["fuse"][key] = other[jdx]["fuse"][key]
-                        self.opt_info[idx]["m_d"][key] = other[jdx]["m_d"][key]
-        # # Old code
-        # for idx in range(len(self.opt_info)):
-        #     for key, item in other[idx].items():
-        #         if self_item := self.opt_info[idx].get(key, None):
-        #             if type(self_item) == dict:
-        #                 self.opt_info[idx][key] |= item
-        #             elif type(self_item) == list:
-        #                 if item[0] not in self.opt_info[key]:
-        #                     self.opt_info[idx][key] += item
-        #             elif type(self_item) == bool:
-        #                 self.opt_info[idx][key] = self_item | item
-        #             elif type(self_item) == int:
-        #                 if self.opt_info[idx][key] != item:
-        #                     # raise Exception("Mismatch in integer")
-        #                     pass
-        #             else:
-        #                 raise Exception("Items not dictionary or list")
-        #         else:
-        #             self.opt_info[idx][key] = item
-        
-    def replaceAddtionalInformation(self, opt_info: Dict):
-        for idx in range(len(self.opt_info)):
-            for key, item in opt_info[idx].items():
-                self.opt_info[idx][key] = item
-            
-    def resetOptInfo(self):
-        for idx in range(len(self.opt_info)):
-            self.opt_info[idx][FUSION] = dict()
-            self.opt_info[idx][MAHAL_DIST] = dict()
-            self.opt_info[idx][DETECTION] = dict()
-    
-    def insertOptInfo(self, other: List):
-        for idx in range(len(other)):
-            self._append(other, idx)
-    
-    def _append(self, other: List, idx: int):
-        for key, item in other[idx].items():
-            if self_item := self.opt_info[idx].get(key, None):
-                if type(self_item) == dict:
-                    self.opt_info[idx][key] |= item
-                elif type(self_item) == list:
-                    if item[0] not in self.opt_info[key]:
-                        self.opt_info[idx][key] += item
-                elif type(self_item) == bool:
-                    self.opt_info[idx][key] = self_item | item
-                elif type(self_item) == int:
-                    if self.opt_info[idx][key] != item:
-                        # raise Exception("Mismatch in integer")
-                        pass
-                else:
-                    raise Exception("Items not dictionary or list")
-            else:
-                self.opt_info[idx][key] = item
             
     def extend(self, other: "GaussianParam") -> None:
         self.x = np.concatenate((self.x, other.x), axis=0)
         self.P = np.concatenate((self.P, other.P))
-        self.opt_info = self.opt_info + other.opt_info
         
-    def extendByElement(self, x: np.ndarray, P: np.ndarray, opt_info: List) -> None:
+    def extendByElement(self, x: np.ndarray, P: np.ndarray) -> None:
         self.x = np.concatenate((self.x, x), axis=0)
         self.P = np.concatenate((self.P, P))
-        self.opt_info = self.opt_info + opt_info
         
     def delete(self, idx: np.ndarray):
         self.x = np.delete(self.x, idx, axis=0)
         self.P = np.delete(self.P, idx, axis=0)
-        self.opt_info = np.delete(self.opt_info, idx).tolist()
 
 
 @dataclass
@@ -334,48 +248,95 @@ class MB:
 @dataclass
 class LMB:
     # n is the number of hypothesis and nx is the state dimension
-    w: np.ndarray           # 1 x n array
     l: np.ndarray           # 2 x n array
     r: np.ndarray           # 1 x n array
-    states: GaussianParam           # nx x n mean and n x nx x nx covariances
+    density: GaussianParam           # n x nx x 1 mean and n x nx x nx covariances
     
     def __add__(self, other: "LMB"):
-        self.w = np.append(self.w, other.w)
         self.r = np.append(self.r, other.r)
         self.l = np.concatenate((self.l, other.l), axis=1)
-        self.states.extend(other.states)
+        self.density.extend(other.density)
         return self
     
-    def addComponents(self, w: Union[float, np.ndarray], l: np.ndarray, states: GaussianParam):
-        self.w = np.append(self.w, w)
+    def addComponents(self, r: Union[float, np.ndarray], l: np.ndarray, density: GaussianParam):
         self.r = np.append(self.r, r)
         self.l = np.concatenate((self.l, l), axis=1)
-        self.states.extend(states)
+        self.density.extend(density)
         self._size += len(self.w)
     
     def delete(self, idx: slice):
-        self.states.delete(idx)
-        self.w = np.delete(self.w, idx)
+        self.density.delete(idx)
         self.r = np.append(self.r, idx)
         self.l = np.delete(self.l, idx, axis=1)
-        self._size = len(self.w)
         
-    def loadState(self, idx: int, states: GaussianParam):
-        self.states[idx] = states
+    def loadState(self, idx: int, density: GaussianParam):
+        self.density[idx] = density
         
     def __getitem__(self, _slice):
-        return LMB(self.w[_slice], self.l[:,_slice], self.r[_slice], self.states[_slice])
+        return LMB(self.l[:,_slice], self.r[_slice], self.density[_slice])
     
     def __setitem__(self, _slice, args):
-        w, l, r, states = args
-        self.w[_slice] = w
-        self.l[:,_slice] = l
-        self.r[_slice] = r
-        self.states[_slice] = states
+        if type(args) == LMB:
+            if type(_slice) == int:
+                self.l[:,[_slice]] = args.l
+            else:
+                self.l[:, _slice] = args.l
+            self.r[_slice] = args.r
+            self.density[_slice] = args.density
+        elif type(args) == Tuple:
+            l, r, density = args
+            self.l[:,_slice] = l
+            self.r[_slice] = r
+            self.density[_slice] = density
         
     @property
     def size(self):
-        return self.w.size
+        return self.l.size
+    
+
+@dataclass
+class GLMB:
+    # n is the number of hypothesis and nx is the state dimension
+    l: np.ndarray               # 2 x n array
+    density: GaussianParam      # n x nx x 1 mean and n x nx x nx covariances
+    w: np.ndarray   
+    local_to_global: np.ndarray  # 1 x n array, label to global hypothesis
+    
+    def __add__(self, other: "GLMB"):
+        self.l = np.concatenate((self.l, other.l), axis=1)
+        self.density.extend(other.density)
+        self.w = np.append(self.w, other.w)
+        self.local_to_global = np.concatenate((self.local_to_global, other.local_to_global), axis=1)
+        return self
+    
+    def addComponents(self, w: np.ndarray, l: np.ndarray, density: GaussianParam, label_to_global: np.ndarray):
+        self.l = np.concatenate((self.l, l), axis=1)
+        self.density.extend(density)
+        self.w = np.append(self.w, w)
+        self.local_to_global = np.append(self.local_to_global, label_to_global)
+    
+    def delete(self, idx: slice):
+        self.density.delete(idx)
+        self.l = np.delete(self.l, idx, axis=1)
+        self.w = np.delete(self.w, idx)
+        self.local_to_global = np.delete(self.local_to_global, idx)
+        
+    def loadState(self, idx: int, density: GaussianParam):
+        self.density[idx] = density
+        
+    def __getitem__(self, _slice):
+        return LMB(self.l[:,_slice], self.density[_slice], self.w[_slice], self.local_to_global[_slice])
+    
+    def __setitem__(self, _slice, args):
+        l, density, w, label_to_global = args
+        self.l[:,_slice] = l
+        self.density[_slice] = density
+        self.w[_slice] = w
+        self.local_to_global[_slice] = label_to_global
+        
+    @property
+    def size(self):
+        return self.l.size
     
         
 @dataclass
@@ -444,7 +405,7 @@ class SensorParam:
         self.P_MD = 1 - self.P_D
         s1, _ = np.shape(self.range_c)
         if s1 > 1:
-            V = (self.range_c[0, 0] - self.range_c[1, 0])**2
+            V = (self.range_c[0, 0] - self.range_c[0, 1])**2
         else:
             V = self.range_c[0, 1] - self.range_c[0, 0]
         self.pdf_c = 1/V

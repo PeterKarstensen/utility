@@ -45,12 +45,7 @@ class GaussianDensity:
                           )
         state_pred.resetPInv()
         state_pred.resetDet()
-        state_pred.replaceAddtionalInformation(state.opt_info)
         
-        for idx in range(len(state_pred.opt_info)):
-            if fusion_status := state_pred.opt_info[idx].get(FUSION, False):
-                for neighbour in fusion_status.keys():
-                    state_pred.opt_info[idx][FUSION][neighbour] = False
         return state_pred, P_kkm1
     
     @staticmethod
@@ -123,7 +118,35 @@ class GaussianDensity:
         # P_upd = (P_upd + P_upd.T)/2
         
         state_upd = GaussianParam(x_upd, P_upd)
-        state_upd.replaceAddtionalInformation(state_pred.opt_info)
+        return state_upd
+    
+    
+    @staticmethod
+    def updateLoop(state_pred: GaussianParam, meas: np.ndarray, meas_model: MeasModel,
+                   z_pred: np.ndarray, S_inv: np.ndarray, H: np.ndarray, *args) -> GaussianParam:
+        """Kalman update. Checks only z_pred to be None, if so, also assumes that S is None. 
+
+        Args:
+            state_pred (State): State structure with prior information
+            meas (np.array): Measurements with dimensions [nz x 1]
+            measmodel (MeasModel): A measurement model with measurement density
+            z_pred (np.ndarray): The predicted prior. Defaults to None.
+            S (np.ndarray): The predicted prior covariance. Defaults to None.
+
+        Returns:
+            State: State structure with posterior information
+        """
+        n, _, _ = meas.shape
+        K = (state_pred.P @ np.transpose(H, axes=(0,2,1))) @ S_inv
+        # Handle states with radians as units
+        r_sel = meas_model.radian_sel
+        z_diff = subtractState(meas, z_pred, r_sel)
+        P_upd = (np.eye(state_pred.nx) - K @ H) @ state_pred.P
+        P_upd = np.repeat(P_upd, n, axis=0)
+        x_upd = state_pred.x + K @ z_diff
+        # P_upd = (P_upd + P_upd.T)/2
+        
+        state_upd = GaussianParam(x_upd, P_upd)
         return state_upd
     
     
@@ -162,6 +185,15 @@ class GaussianDensity:
                 z_diff[:,~rad_sel] = meas[u_idx[i]:u_idx[i]+cnt[i],~rad_sel] - z_pred[u_idx[i],~rad_sel]
                 pred_likeli[u_idx[i]:u_idx[i]+cnt[i]] = np.log(multivariate_normal.pdf(x=z_diff.squeeze(), mean=np.zeros(nz), cov=S[u_idx[i],:,:])) 
         return pred_likeli
+    
+    @staticmethod
+    def predictedLikelihoodSimple(z: np.ndarray, z_pred: np.ndarray, S: np.ndarray, rad_sel: np.ndarray, *args):
+        n, nz, _ = z.shape
+        z_diff = np.zeros((n, nz, 1))
+        z_diff[:,rad_sel] = wrappingPi(z[:,rad_sel], z_pred[:,rad_sel])
+        # Other states; normal subtraction
+        z_diff[:,~rad_sel] = z[:,~rad_sel] - z_pred[:,~rad_sel]
+        return np.log(multivariate_normal.pdf(x=z_diff.squeeze(), mean=np.zeros(nz), cov=S)) 
         
     @staticmethod
     def ellipsoidalGating(state_pred: GaussianParam, meas: Union[Measurement, np.ndarray], 
@@ -187,7 +219,7 @@ class GaussianDensity:
             origin = meas.origin[meas_in_gate]
             z_in_gate = Measurement(z_in_gate, origin)
         else:
-            n_meas, _, _ = meas.shape
+            n_meas,_, _ = meas.shape
             r_sel = meas_model.radian_sel
             z_diff = subtractState(meas, z_pred, r_sel)
             # All an effort to convert z_diff to have the correct dimensions according to S_inv \in [n, nz, nz], where z_diff \in [nz, n]
@@ -220,8 +252,6 @@ class GaussianDensity:
         # Compute covariance
         P = np.sum(w_dec[:,None,None]*(states.P + temp @ np.transpose(temp, axes=[0,2,1])),axis=0, keepdims=True)/w_dec_sum
         state = GaussianParam(x, P)
-        for i in range(w_len):
-            state.appendOptionalInfo(states[i].opt_info)
         return state
     
     
@@ -400,11 +430,6 @@ class GaussianDensity5GmmWave:
                           )
         state_pred.resetPInv()
         state_pred.resetDet()
-        state_pred.replaceAddtionalInformation(state.opt_info)
-        for idx in range(len(state_pred.opt_info)):
-            if fusion_status := state_pred.opt_info[idx].get(FUSION, False):
-                for neighbour in fusion_status.keys():
-                    state_pred.opt_info[idx][FUSION][neighbour] = False
         return state_pred
     
     @staticmethod
@@ -457,7 +482,6 @@ class GaussianDensity5GmmWave:
         # P_upd = (P_upd + P_upd.T)/2
         
         state_upd = GaussianParam(x_upd, P_upd)
-        state_upd.replaceAddtionalInformation(state_pred.opt_info)
         return state_upd
     
     @staticmethod 
@@ -551,8 +575,6 @@ class GaussianDensity5GmmWave:
         temp = x - states.x
         P = (np.sum(w_dec[:,None,None]*(states.P + temp @ temp.T), axis=0)/w_dec_sum)[None,:,:]
         state = GaussianParam(x, P)
-        for i in range(w_len):
-            state.appendOptionalInfo(states[i].opt_info)
         return state
     
     

@@ -125,9 +125,9 @@ def insidePolygon(polygon: np.ndarray, p: np.ndarray) -> bool:
     counter: int = 0
     x_inters: float = 0
     
-    p1 = polygon[0,:2,0]
+    p1 = polygon[:,0]
     for i in range(1, FOURPOLYGON + 1):
-        p2 = polygon[0,:2,i % FOURPOLYGON]
+        p2 = polygon[:,i % FOURPOLYGON]
         if p[1] > np.minimum(p1[1], p2[1]):
             if p[1] <= np.maximum(p1[1], p2[1]):
                 if p[0] <= np.maximum(p1[0], p2[0]):
@@ -180,7 +180,7 @@ def wrappingPi(x: np.ndarray, y: np.ndarray) -> np.ndarray:
     
 def subtractState(s0x: np.ndarray, s1x: np.ndarray, rad_sel: np.ndarray) -> np.ndarray:
     # Handle states with radians as units
-    n, nx, _ = s1x.shape
+    n, nx, _ = s0x.shape
     x_diff = np.zeros((n, nx, 1))
     # Radian subtraction
     x_diff[:,rad_sel] = wrappingPi(s0x[:,rad_sel], s1x[:,rad_sel])

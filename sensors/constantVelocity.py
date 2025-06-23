@@ -149,9 +149,9 @@ class RectangleConstantVelocity(Sensor):
         meas_Data = np.array([[],[]])
         if object_Data.N[k] > 0:
             for i in range(object_Data.N[k]):
-                if self.inFOV(object_Data.states[k,:,i]):
+                if self.inFOV(object_Data.states[i,:,k]):
                     if RNG.uniform() <= self._P_D:
-                        meas = RNG.multivariate_normal(self._meas_model.h(object_Data.states[k,:,i], np.array([])), self._meas_model.R)
+                        meas = RNG.multivariate_normal(self._meas_model.h(object_Data.states[i,:,k], np.array([])), self._meas_model.R)
                         meas_Data = np.append(meas_Data, np.expand_dims(meas, axis=1), axis=1)
                     # else:
                     #     print("Missed Detection")
@@ -182,12 +182,12 @@ class RectangleConstantVelocity(Sensor):
             v_FOV (float): The vertical FOV
         """
         # Corresponds to the corners of the sensor plane
-        self._W = np.tan(h_FOV/2)*state.x[2]
-        self._H = np.tan(v_FOV/2)*state.x[2]
-        self._sensor_plane[:,0] = np.array([-self._W/2,  self._H/2]).flatten() + state.x[0:2].flatten()
-        self._sensor_plane[:,1] = np.array([ self._W/2,  self._H/2]).flatten() + state.x[0:2].flatten()
-        self._sensor_plane[:,2] = np.array([ self._W/2, -self._H/2]).flatten() + state.x[0:2].flatten()
-        self._sensor_plane[:,3] = np.array([-self._W/2, -self._H/2]).flatten() + state.x[0:2].flatten()
+        self._W = np.tan(h_FOV/2)*state.x[0,2]
+        self._H = np.tan(v_FOV/2)*state.x[0,2]
+        self._sensor_plane[:,0] = np.array([-self._W/2,  self._H/2]).flatten() + state.x[0,0:2].flatten()
+        self._sensor_plane[:,1] = np.array([ self._W/2,  self._H/2]).flatten() + state.x[0,0:2].flatten()
+        self._sensor_plane[:,2] = np.array([ self._W/2, -self._H/2]).flatten() + state.x[0,0:2].flatten()
+        self._sensor_plane[:,3] = np.array([-self._W/2, -self._H/2]).flatten() + state.x[0,0:2].flatten()
         V = np.linalg.norm(self._sensor_plane[:,0]-self._sensor_plane[:,1]) * np.linalg.norm(self._sensor_plane[:,0]-self._sensor_plane[:,3])
         self._pdf_c = 1/V
         self._intensity_c = lambda_c/V

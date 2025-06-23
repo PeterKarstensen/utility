@@ -23,12 +23,12 @@ def objectDataGenerator(ground_truth: GroundTruth, inputs: List[np.ndarray[float
             if ground_truth.tbirth[i] <= k and ground_truth.tdeath[i] <= ground_truth.K:
                 if not start[i]:
                     start[i] = True
-                    object_data.states[i,:,k] = ground_truth.xstart[:,i].flatten()
+                    object_data.states[i,:,k] = ground_truth.xstart[i,:,0]
                 else:
                     if noisy:
                         object_data.states[i,:,k] = RNG.multivariate_normal(motion_model.f(object_data.states[i,:,k-1], inputs[i][:,k,None]), motion_model.Q).T
                     else:
-                        object_data.states[i,:,k] = motion_model.f(object_data.states[None,i,:,k-1,None], inputs[i,:,:,k,None]).flatten()
+                        object_data.states[i,:,k] = motion_model.f(object_data.states[None,i,:,k-1,None], inputs[i,:,k,None]).flatten()
                 object_data.N[k] += 1
                 object_data.idx[k,entry] = i
                 entry += 1
