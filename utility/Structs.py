@@ -489,8 +489,8 @@ class ParticleSet:
     n: int              # Number of particle sets
     s: np.ndarray       # Particle states   
     w: np.ndarray       # Particle weights
-    
-    
+        
+        
 @dataclass
 class FusionData:
     """ 
@@ -505,38 +505,42 @@ class FusionData:
     K: int
     n_UAV: int
     n_birth: int
+    nx: int
     own_id: int = 0
     k: int = 0
+    max_components: int = 6
     K_enter_leave: List = None
-    estimates: List[List[np.ndarray[GaussianParam]]] = None
-    estimates_post_fusion: List[List[np.ndarray[GaussianParam]]] = None
-    m_D: List[List[Dict[int, np.ndarray]]] = None
-    mean_differences: List[List[Dict[int,np.ndarray[float]]]] = None
-    summed_P: List[List[Dict[int,np.ndarray[float]]]] = None
-    smoothed_trust_trigger: List[Dict[int, np.ndarray]] = None
-    gM: List[List[Dict[int, np.ndarray[float]]]] = None
-    mu_H1: List[List[Dict[int, np.ndarray[float]]]] = None
-    trust: List[List[np.ndarray[float]]] = None
-    fused_occured: List[List[Dict[int, np.ndarray[bool, bool]]]] = None
-    computed_GOSPA: List[np.ndarray[float, float]] = None
-    GOSPA_decomposed_local: List[np.ndarray[float, float]] = None
-    GOSPA_decomposed_missed: List[np.ndarray[float, float]] =  None
-    GOSPA_decomposed_false: List[np.ndarray[float, float]] =  None
-    computed_GOSPA_tot: List[np.ndarray[float, float]] =  None
-    GOSPA_decomposed_local_tot: np.ndarray[float, float] =  None
-    GOSPA_decomposed_missed_tot: np.ndarray[float, float] =  None
-    GOSPA_decomposed_false_tot: np.ndarray[float, float] =  None
+    # estimates: List[List[np.ndarray[GaussianParam]]] = None
+    # estimates_post_fusion: List[List[np.ndarray[GaussianParam]]] = None
+    m_D: np.ndarray = None 
+    mean_differences: np.ndarray = None 
+    # summed_P: List[List[Dict[int,np.ndarray[float]]]] = None
+    smoothed_trust_trigger: np.ndarray = None 
+    gM: np.ndarray = None
+    mu_H1: np.ndarray = None
+    trust: np.ndarray = None  
+    fused_occured: np.ndarray = None
+    computed_GOSPA: np.ndarray = None 
+    GOSPA_decomposed_local: np.ndarray = None 
+    GOSPA_decomposed_missed: np.ndarray = None 
+    GOSPA_decomposed_false: np.ndarray = None 
+    computed_GOSPA_tot: np.ndarray = None 
+    GOSPA_decomposed_local_tot: np.ndarray = None 
+    GOSPA_decomposed_missed_tot: np.ndarray = None 
+    GOSPA_decomposed_false_tot: np.ndarray = None 
     distance_to_origo: np.ndarray[float,float] = None
     attack_size: np.ndarray[float,float] = None
     glrt_alarm: np.ndarray[float, float] = None
     
     
     def __post_init__(self):
-        self.estimates = [[[] for _ in range(0, self.K)] for _ in range(self.n_UAV)]
+        # self.estimates = [[[] for _ in range(0, self.K)] for _ in range(self.n_UAV)]
         self.estimates_post_fusion = [[[] for _ in range(0, self.K)] for _ in range(self.n_UAV)]
-        self.m_D = [[dict() for _ in range(self.K)] for _ in range(self.n_UAV)]
-        self.mean_differences = [[dict() for _ in range(self.K)] for _ in range(self.n_UAV)]
-        self.summed_P = [[dict() for _ in range(self.K)] for _ in range(self.n_UAV)]
+        self.m_D = np.zeros((self.n_UAV, self.K, self.n_UAV, self.max_components, self.max_components))
+        self.mean_differences = np.zeros((self.n_UAV, self.K, self.n_UAV, self.max_components, self.max_components, 4))
+        # self.summed_P = [[dict() for _ in range(self.K)] for _ in range(self.n_UAV)]
+        self.fused_occured = np.zeros((self.n_UAV, self.K, self.n_UAV, self.max_components, self.max_components), dtype=bool)
+        self.actual_component_cnt = np.zeros((self.n_UAV, self.K, self.n_UAV, 2), dtype=int)
         self.smoothed_trust_trigger = [dict() for _ in range(self.n_UAV)]
         for own in range(self.n_UAV):
             for neighbour in range(self.n_UAV):
@@ -547,11 +551,10 @@ class FusionData:
         self.mu_H1 = np.nan*np.ones((self.K, self.n_UAV, self.n_UAV, 5, 4))
         self.gM_entered = np.zeros((self.K, self.n_UAV, self.n_UAV), dtype=int)
         self.trust = [[np.zeros(self.K) for _ in range(self.n_UAV)] for _ in range(self.n_UAV)]
-        self.fused_occured = [[dict() for _ in range(self.K)] for _ in range(self.n_UAV)]
-        self.computed_GOSPA = [np.zeros(self.K) for _ in range(self.n_UAV)]
-        self.GOSPA_decomposed_local = [np.zeros(self.K) for _ in range(self.n_UAV)]
-        self.GOSPA_decomposed_missed = [np.zeros(self.K) for _ in range(self.n_UAV)]
-        self.GOSPA_decomposed_false = [np.zeros(self.K) for _ in range(self.n_UAV)]
+        self.computed_GOSPA = np.zeros((self.n_UAV, self.K))
+        self.GOSPA_decomposed_local = np.zeros((self.n_UAV, self.K))
+        self.GOSPA_decomposed_missed = np.zeros((self.n_UAV, self.K))
+        self.GOSPA_decomposed_false = np.zeros((self.n_UAV, self.K))
         self.computed_GOSPA_tot = np.zeros(self.K)
         self.GOSPA_decomposed_local_tot = np.zeros(self.K)
         self.GOSPA_decomposed_missed_tot = np.zeros(self.K)
