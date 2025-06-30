@@ -511,10 +511,9 @@ class FusionData:
     max_components: int = 6
     K_enter_leave: List = None
     # estimates: List[List[np.ndarray[GaussianParam]]] = None
-    # estimates_post_fusion: List[List[np.ndarray[GaussianParam]]] = None
+    estimates_post_fusion: List[List[np.ndarray[GaussianParam]]] = None
     m_D: np.ndarray = None 
     mean_differences: np.ndarray = None 
-    # summed_P: List[List[Dict[int,np.ndarray[float]]]] = None
     smoothed_trust_trigger: np.ndarray = None 
     gM: np.ndarray = None
     mu_H1: np.ndarray = None
@@ -524,11 +523,6 @@ class FusionData:
     GOSPA_decomposed_local: np.ndarray = None 
     GOSPA_decomposed_missed: np.ndarray = None 
     GOSPA_decomposed_false: np.ndarray = None 
-    computed_GOSPA_tot: np.ndarray = None 
-    GOSPA_decomposed_local_tot: np.ndarray = None 
-    GOSPA_decomposed_missed_tot: np.ndarray = None 
-    GOSPA_decomposed_false_tot: np.ndarray = None 
-    distance_to_origo: np.ndarray[float,float] = None
     attack_size: np.ndarray[float,float] = None
     glrt_alarm: np.ndarray[float, float] = None
     
@@ -538,27 +532,16 @@ class FusionData:
         self.estimates_post_fusion = [[[] for _ in range(0, self.K)] for _ in range(self.n_UAV)]
         self.m_D = np.zeros((self.n_UAV, self.K, self.n_UAV, self.max_components, self.max_components))
         self.mean_differences = np.zeros((self.n_UAV, self.K, self.n_UAV, self.max_components, self.max_components, 4))
-        # self.summed_P = [[dict() for _ in range(self.K)] for _ in range(self.n_UAV)]
         self.fused_occured = np.zeros((self.n_UAV, self.K, self.n_UAV, self.max_components, self.max_components), dtype=bool)
         self.actual_component_cnt = np.zeros((self.n_UAV, self.K, self.n_UAV, 2), dtype=int)
-        self.smoothed_trust_trigger = [dict() for _ in range(self.n_UAV)]
-        for own in range(self.n_UAV):
-            for neighbour in range(self.n_UAV):
-                if own == neighbour:
-                    continue
-                self.smoothed_trust_trigger[own][neighbour] = np.zeros(self.K)
+        self.smoothed_trust_trigger = np.zeros((self.n_UAV, self.n_UAV, self.K)) 
         self.gM = np.nan*np.ones((self.K, self.n_UAV, self.n_UAV, 5, 4))
         self.mu_H1 = np.nan*np.ones((self.K, self.n_UAV, self.n_UAV, 5, 4))
         self.gM_entered = np.zeros((self.K, self.n_UAV, self.n_UAV), dtype=int)
-        self.trust = [[np.zeros(self.K) for _ in range(self.n_UAV)] for _ in range(self.n_UAV)]
+        self.trust = np.zeros((self.n_UAV, self.n_UAV, self.K))
         self.computed_GOSPA = np.zeros((self.n_UAV, self.K))
         self.GOSPA_decomposed_local = np.zeros((self.n_UAV, self.K))
         self.GOSPA_decomposed_missed = np.zeros((self.n_UAV, self.K))
         self.GOSPA_decomposed_false = np.zeros((self.n_UAV, self.K))
-        self.computed_GOSPA_tot = np.zeros(self.K)
-        self.GOSPA_decomposed_local_tot = np.zeros(self.K)
-        self.GOSPA_decomposed_missed_tot = np.zeros(self.K)
-        self.GOSPA_decomposed_false_tot = np.zeros(self.K)
-        self.distance_to_origo = np.zeros((self.n_UAV, self.K, self.n_birth))
         self.attack_size = [[[np.zeros((4,0)) for _ in range(self.n_UAV)] for _ in range(self.n_UAV)] for _ in range(self.K)]
         self.glrt_alarm = np.zeros((self.K, self.n_UAV, self.n_UAV))*np.nan
