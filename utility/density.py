@@ -817,6 +817,95 @@ class GGIWDensity:
         return z_in_gate, meas_in_gate
 
 
+class PoissonBinomial:
+    
+    def __init__(self, Z_MAX: int, N: int, support_max: int, n_P: int, support_P: np.ndarray):
+        self.N = N
+        self.Z_MAX = Z_MAX
+        self.support_max = support_max
+        self.summand_factor, self.prod_factor = self.createFactors(N)
+        self.cdf_values = np.zeros((N+1, n_P, support_max, Z_MAX))*np.nan
+        self.entr = np.zeros(n_P)
+        self.support_P = support_P
+        self.product = np.ones((N, n_P, support_max, Z_MAX))
+        
+        
+    def add(self, n_P: int, support_P: np.ndarray):
+        self.cdf_values = np.concatenate((self.cdf_values, np.zeros((self.N+1, n_P, self.support_max, self.Z_MAX))*np.nan), axis=1)
+        self.entr = np.append(self.entr, np.zeros(n_P))
+        self.support_P = np.append(self.support_P, support_P)
+        self.product = np.concatenate((self.product, np.ones((self.N, n_P, self.support_max, self.Z_MAX))), axis=1)
+        
+        
+    def remove(self, keep_indices: np.ndarray):
+        self.cdf_values = self.cdf_values[:,keep_indices,:,:]
+        self.entr = self.entr[keep_indices]
+        self.support_P = self.support_P[keep_indices]
+        self.product = self.product[:,keep_indices,:,:]
+        
+        
+    def computeCDF(self, n_P_idx: int, p_new: np.ndarray, p_old: np.ndarray):
+        # Had the hypothesis reached the maximum count?
+        reached_N = self.entr[n_P_idx] >= self.N
+        supp_size = self.support_P[n_P_idx]
+        if not reached_N:
+            self.entr[n_P_idx] += 1
+            curr_entr = self.entr[n_P_idx]
+            # Simply multiply the product with the new probabilities, 
+            self.product[:curr_entr,n_P_idx,:supp_size,:] *= (self.prod_factor[:curr_entr] * p_new + (1 - p_new))
+        else:
+            curr_entr = self.entr[n_P_idx]
+            # Multiply the product with the new probabilities and divide the old entries 
+            self.product[:curr_entr,n_P_idx,:supp_size,:] /= (self.prod_factor[:curr_entr] * p_old + (1 - p_old))
+            self.product[:curr_entr,n_P_idx,:supp_size,:] *= (self.prod_factor[:curr_entr] * p_new + (1 - p_new))
+        # Compute the cdf values (1:curr_entr+2 because there is some offset in the factor computations TODO: Fix this so no offset is present)
+        self.cdf_values[:curr_entr+1,n_P_idx,:supp_size,:] = np.sum(self.summand_factor[1:curr_entr+2,:] * self.product[:curr_entr,n_P_idx,:supp_size,:], axis=0)
+        return self.cdf_values[:curr_entr,n_P_idx,:supp_size,:]
+        
+        
+    def cdf(self, n_P_idx: int):
+        curr_entr = self.entr[n_P_idx]
+        supp_size = self.support_P[n_P_idx]
+        return self.cdf_values[:curr_entr,n_P_idx,:supp_size,:]
+    
+    
+    def ppf(self, n_P_idx: int, percentile: float):
+        curr_entr = self.entr[n_P_idx]
+        supp_size = self.support_P[n_P_idx]
+        cdf_values = self.cdf_values[:curr_entr,n_P_idx,:supp_size,:]
+        indices = np.zeros((supp_size, self.Z_MAX), dtype=int)
+        for i in range(supp_size):
+            indices[i,:] = np.searchsorted(cdf_values[:,i,:], percentile)
+        return indices
+    
+    
+    @staticmethod
+    def createFactors(N: int):
+        n_idx = np.arange(1,N+1)
+        m_idx = np.arange(0, N+1+1)
+        n_idx_field = n_idx[None,:] * m_idx[:,None]
+        prod_factor = np.exp(1j*2*np.pi*n_idx/(N+1))
+        emj2pin = np.exp(-1j*2*np.pi*n_idx/(N+1))
+        emj2pinn = np.exp(-1j*2*np.pi*n_idx_field/(N+1))
+        summand_factor = (1 - emj2pinn)/(1 - emj2pin)
+        return summand_factor, prod_factor
+        
+    
+    @staticmethod
+    def cdfOnce(p: np.ndarray, m: int, summand_factor: np.ndarray, prod_factor: np.ndarray):
+        n_P, N = p.shape
+        m_sel = m + 1
+        cdf = np.ones((n_P), dtype=complex)*m_sel
+        summand_factor_sel = summand_factor[m_sel,:]
+        for n in range(0,N):
+            cdf_temp = summand_factor_sel[n]
+            for k in range(N):
+                cdf_temp *= (p[:,k]*prod_factor[n] + (1-p[:,k]))
+            cdf += cdf_temp
+        cdf = cdf/(N+1)
+        return np.abs(cdf)
+            
+
 
 
 
