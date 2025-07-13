@@ -1,6 +1,7 @@
 from typing import List, Tuple, Dict, Union
 import numpy as np
 from numpy import linalg
+from numpy.fft import fft
 from scipy.stats import multivariate_normal
 from scipy.linalg import block_diag
 import scipy.special as sc
@@ -827,14 +828,22 @@ class PoissonBinomial:
         self.cdf_values = np.zeros((N+1, n_P, support_max, Z_MAX))*np.nan
         self.entr = np.zeros(n_P)
         self.support_P = support_P
-        self.product = np.ones((N, n_P, support_max, Z_MAX))
+        self.product = np.ones((N, n_P, support_max, Z_MAX), dtype=complex)
+        
+    
+    def initialize(self, n_P, support_P: np.ndarray):
+        self.cdf_values = np.zeros((self.N+1, n_P, self.support_max, self.Z_MAX))*np.nan
+        self.entr = np.zeros(n_P, dtype=int)
+        self.support_P = support_P
+        self.product = np.ones((self.N, n_P, self.support_max, self.Z_MAX), dtype=complex)
+        
         
         
     def add(self, n_P: int, support_P: np.ndarray):
         self.cdf_values = np.concatenate((self.cdf_values, np.zeros((self.N+1, n_P, self.support_max, self.Z_MAX))*np.nan), axis=1)
-        self.entr = np.append(self.entr, np.zeros(n_P))
+        self.entr = np.append(self.entr, np.zeros(n_P, dtype=int), dtype=int)
         self.support_P = np.append(self.support_P, support_P)
-        self.product = np.concatenate((self.product, np.ones((self.N, n_P, self.support_max, self.Z_MAX))), axis=1)
+        self.product = np.concatenate((self.product, np.ones((self.N, n_P, self.support_max, self.Z_MAX), dtype=complex)), axis=1)
         
         
     def remove(self, keep_indices: np.ndarray):
@@ -852,14 +861,14 @@ class PoissonBinomial:
             self.entr[n_P_idx] += 1
             curr_entr = self.entr[n_P_idx]
             # Simply multiply the product with the new probabilities, 
-            self.product[:curr_entr,n_P_idx,:supp_size,:] *= (self.prod_factor[:curr_entr] * p_new + (1 - p_new))
+            self.product[:curr_entr,n_P_idx,:supp_size,:] *= (self.prod_factor[:curr_entr,None,None] * p_new + (1 - p_new))
         else:
             curr_entr = self.entr[n_P_idx]
             # Multiply the product with the new probabilities and divide the old entries 
-            self.product[:curr_entr,n_P_idx,:supp_size,:] /= (self.prod_factor[:curr_entr] * p_old + (1 - p_old))
-            self.product[:curr_entr,n_P_idx,:supp_size,:] *= (self.prod_factor[:curr_entr] * p_new + (1 - p_new))
+            self.product[:curr_entr,n_P_idx,:supp_size,:] /= (self.prod_factor[:curr_entr,None,None] * p_old + (1 - p_old))
+            self.product[:curr_entr,n_P_idx,:supp_size,:] *= (self.prod_factor[:curr_entr,None,None] * p_new + (1 - p_new))
         # Compute the cdf values (1:curr_entr+2 because there is some offset in the factor computations TODO: Fix this so no offset is present)
-        self.cdf_values[:curr_entr+1,n_P_idx,:supp_size,:] = np.sum(self.summand_factor[1:curr_entr+2,:] * self.product[:curr_entr,n_P_idx,:supp_size,:], axis=0)
+        self.cdf_values[:curr_entr,n_P_idx,:supp_size,:] = np.sum(self.summand_factor[1:curr_entr+1,:,None,None] * self.product[:curr_entr,n_P_idx,None,:supp_size,:], axis=0)
         return self.cdf_values[:curr_entr,n_P_idx,:supp_size,:]
         
         
@@ -907,6 +916,112 @@ class PoissonBinomial:
             
 
 
+
+class PoissonBinomial:
+    
+    def __init__(self, Z_MAX: int, N: int, support_max: int, n_P: int, support_P: np.ndarray):
+        self.N = N
+        self.Z_MAX = Z_MAX
+        self.support_max = support_max
+        # self.summand_factor, self.prod_factor = self.createFactors(N)
+        self.cdf_values = np.zeros((N+1, n_P, support_max, Z_MAX))*np.nan
+        self.entr = np.zeros(n_P)
+        self.support_P = support_P
+        # self.product = np.ones((N, n_P, support_max, Z_MAX), dtype=complex)
+        
+    
+    def initialize(self, n_P, support_P: np.ndarray):
+        self.cdf_values = np.zeros((self.N+1, n_P, self.support_max, self.Z_MAX))*np.nan
+        self.entr = np.zeros(n_P, dtype=int)
+        self.support_P = support_P
+        # self.product = np.ones((self.N, n_P, self.support_max, self.Z_MAX), dtype=complex)
+        
+        
+        
+    def add(self, n_P: int, support_P: np.ndarray):
+        self.cdf_values = np.concatenate((self.cdf_values, np.zeros((self.N+1, n_P, self.support_max, self.Z_MAX))*np.nan), axis=1)
+        self.entr = np.append(self.entr, np.zeros(n_P, dtype=int), dtype=int)
+        self.support_P = np.append(self.support_P, support_P)
+        # self.product = np.concatenate((self.product, np.ones((self.N, n_P, self.support_max, self.Z_MAX), dtype=complex)), axis=1)
+        
+        
+    def remove(self, keep_indices: np.ndarray):
+        self.cdf_values = self.cdf_values[:,keep_indices,:,:]
+        self.entr = self.entr[keep_indices]
+        self.support_P = self.support_P[keep_indices]
+        
+    @staticmethod    
+    def cdf(prob: np.ndarray):
+        # Compute z_l
+        n_k, n_supp, n_meas = prob.shape
+        prob_reshape = prob[None,:,:,:]
+        omega = 2*np.pi/(n_k + 1)
+        cdf_entries = np.arange(1, n_k+1)[:,None,None,None]
+        real_part = 1 - prob_reshape + prob_reshape*np.cos(omega*cdf_entries)
+        imag_part = prob_reshape*np.sin(omega*cdf_entries)
+        absz_l = np.linalg.norm(np.concatenate((real_part[None], imag_part[None]), axis=0), axis=0)
+        argz_l = np.arctan2(imag_part, real_part)
+        d_l = np.exp(np.sum(np.log(absz_l), axis=1))
+        argz_l_sum = np.sum(argz_l,axis = 1)
+        a_l = np.concatenate((np.zeros((1,n_supp,n_meas)),d_l*np.cos(argz_l_sum)), axis=0)
+        b_l = np.concatenate((np.zeros((1,n_supp,n_meas)),d_l*np.sin(argz_l_sum)), axis=0)
+        x = np.ones((n_k+1, n_supp, n_meas), dtype=complex)
+        n_k_ceil = int(np.ceil(n_k/2))
+        for l in range(1, n_k_ceil):
+            x[l] = a_l[l] + 1j*b_l[l]
+        for l in range(n_k_ceil, n_k+1):
+            x[l] = a_l[n_k+1-(l)] - 1j*b_l[n_k+1-(l)]
+        pmf = np.real(fft(1/(n_k+1)*x, axis=0))
+        return np.cumsum(pmf, axis=0)
+    
+    @staticmethod    
+    def cdf_length(prob: np.ndarray, n_supp_cnt: np.ndarray):
+        # Compute z_l
+        n_k, n_supp, n_meas = prob.shape
+        prob_reshape = prob[None,:,:,:]
+        cdf_length = np.ones((n_supp), dtype=int)
+        cdf = np.ones((n_k+1, n_supp, n_meas), dtype=float)*np.nan
+        for i in range(n_supp):
+            n_k_supp = n_supp_cnt[i]
+            n_k_i = np.minimum(n_k,n_k_supp)
+            cdf_length[i] = n_k_i + 1
+            omega = 2*np.pi/(n_k_i + 1)
+            cdf_entries = np.arange(1, n_k_i+1)[:,None,None]
+            real_part = 1 - prob_reshape[:,-n_k_i:,i,:] + prob_reshape[:,-n_k_i:,i,:]*np.cos(omega*cdf_entries)
+            imag_part = prob_reshape[:,-n_k_i:,i,:]*np.sin(omega*cdf_entries)
+            absz_l = np.linalg.norm(np.concatenate((real_part[None], imag_part[None]), axis=0), axis=0)
+            argz_l = np.arctan2(imag_part, real_part)
+            d_l = np.exp(np.sum(np.log(absz_l), axis=1))
+            argz_l_sum = np.sum(argz_l,axis = 1)
+            a_l = np.concatenate((np.zeros((1, n_meas)),d_l*np.cos(argz_l_sum)), axis=0)
+            b_l = np.concatenate((np.zeros((1, n_meas)),d_l*np.sin(argz_l_sum)), axis=0)
+            n_k_ceil = int(np.ceil(n_k_i/2))
+            x = np.ones((n_k_i+1, n_meas), dtype=complex)
+            for l in range(1, n_k_ceil):
+                x[l] = a_l[l] + 1j*b_l[l]
+            for l in range(n_k_ceil, n_k_i+1):
+                x[l] = a_l[n_k_i+1-(l)] - 1j*b_l[n_k_i+1-(l)]
+            pmf = np.real(fft(1/(n_k_i+1)*x, axis=0))
+            cdf[:cdf_length[i],i,:] = np.cumsum(pmf, axis=0)
+        return cdf, cdf_length
+    
+    
+    def ppf(percentile: float, cdf: np.ndarray):
+        _, n_supp, n_meas = cdf.shape
+        indices = np.zeros((n_supp, n_meas), dtype=int)
+        for i in range(n_supp):
+            for j in range(n_meas):
+                indices[i,j] = np.searchsorted(cdf[:,i,j], percentile)
+        return indices
+
+
+    def ppf_length(percentile: float, cdf: np.ndarray, cdf_length: np.ndarray):
+        _, n_supp, n_meas = cdf.shape
+        indices = np.zeros((n_supp, n_meas), dtype=int)
+        for i in range(n_supp):
+            for j in range(n_meas):
+                indices[i,j] = np.searchsorted(cdf[:cdf_length[i],i,j], percentile)
+        return indices
 
 
 
