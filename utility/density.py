@@ -257,6 +257,23 @@ class GaussianDensity:
     
     
     @staticmethod
+    def momentMatchingDirect(w: np.ndarray, x: np.ndarray, P: np.ndarray) -> GaussianParam:
+        w_len = len(w)
+        if w_len == 1:
+            return x, P
+        
+        w_dec = np.exp(w)
+        w_dec_sum = np.sum(w_dec)
+        # Compute x
+        x_new = np.sum(w_dec[:,None,None]*x, axis=0,keepdims=True)/w_dec_sum
+        # Compute spread
+        temp = x_new - x
+        # Compute covariance
+        P_new = np.sum(w_dec[:,None,None]*(P + temp @ np.transpose(temp, axes=[0,2,1])),axis=0, keepdims=True)/w_dec_sum
+        return x_new, P_new
+    
+    
+    @staticmethod
     def mixtureReduction(w: np.ndarray, states: List[GaussianParam], unmatched_vec: np.ndarray, threshold: float, rad_sel: np.ndarray, no_birth_model: int=None) \
             -> Tuple[np.ndarray, List[GaussianParam], int]:
         
@@ -313,17 +330,17 @@ class GaussianDensity:
         return (KL12 + KL21)/2
     
     @staticmethod
-    def mahalanobisDistance(s0: GaussianParam, s1: GaussianParam, rad_sel: np.ndarray, correct: bool = False) -> float:
+    def mahalanobisDistance(nx: int, s0: GaussianParam, s1: GaussianParam, rad_sel: np.ndarray, correct: bool = False) -> float:
         # Handle states with radians as units
         if correct:
-            x_diff = subtractState(s0.x, s1.x, rad_sel)
-            temp_P = s0.P + s1.P
+            x_diff = subtractState(s0.x[:,:nx], s1.x[:,:nx], rad_sel)
+            temp_P = s0.P[:,:nx,:nx] + s1.P[:,:nx,:nx]
             val = (np.transpose(x_diff, axes=(0,2,1)) @ np.linalg.inv(temp_P) @ x_diff).flatten()
             return val, x_diff, temp_P
         else:
-            x_diff = subtractState(s0.x, s1.x, rad_sel)
+            x_diff = subtractState(s0.x[:,:nx], s1.x[:,:nx], rad_sel)
             # val = (np.transpose(x_diff.T[:,:,None], axes=(0,2,1)) @ (np.linalg.inv(s0.P) @ x_diff.T[:,:,None])).flatten()
-            val = (np.transpose(x_diff, axes=(0,2,1)) @ np.linalg.inv(s0.P) @ x_diff).flatten()
+            val = (np.transpose(x_diff, axes=(0,2,1)) @ np.linalg.inv(s0.P[:,:nx,:nx]) @ x_diff).flatten()
             return val, x_diff, None
 
         
@@ -984,6 +1001,8 @@ class PoissonBinomial:
         for i in range(n_supp):
             n_k_supp = n_supp_cnt[i]
             n_k_i = np.minimum(n_k,n_k_supp)
+            if n_k_i == 0:
+                continue
             cdf_length[i] = n_k_i + 1
             omega = 2*np.pi/(n_k_i + 1)
             cdf_entries = np.arange(1, n_k_i+1)[:,None,None]

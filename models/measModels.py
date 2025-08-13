@@ -1668,6 +1668,106 @@ class mmWaveLineSimple(mmWaveScatter):
 ### -------------------------------------------------------------------------------------------------------------------------------- ###
 ### -------------------------------------------------------------------------------------------------------------------------------- ###
 
+class EgoRange_AOA_DOA_UAV(MeasModel):
+    def __init__(self, sigma_r: float, sigma_AOA: float, sigma_DOA: float, state_signature: np.ndarray):
+        # Store noise info
+        self._sigma_r = sigma_r
+        self._sigma_AOA = sigma_AOA
+        self._sigma_DOA = sigma_DOA
+        # Define unit of output
+        self._output_unit = RANGE_AOA_DOA_OUTPUT_UNIT
+        # Define selector vector for radians
+        self._radian_sel = self._output_unit == "rad"
+        # Get indices of where x and y are in the state-vector
+        self._state_signature = state_signature
+        self._get_heading = self._state_signature == "theta"
+        state_info: np.ndarray = self._state_signature == CONSTANT_VELOCITY_MEAS_3D_SIGNATURE
+        self._get_coordinates = state_info.any(axis=0)
+        # Define constanst
+        self._nx = len(state_signature)
+        self._nz = 3
+        self._R: np.ndarray = np.array([[np.power(self._sigma_r, 2),   0, 0],
+                                        [0, np.power(self._sigma_AOA, 2), 0],
+                                        [0, 0, np.power(self._sigma_DOA, 2)]])
+        self._under_determined = False
+        
+    @property
+    def nx(self) -> int:
+        return self._nx
+    
+    @property
+    def nz(self) -> int:
+        return self._nz
+
+    @property
+    def invertOrder(self) -> bool:
+        return False
+    
+    @property
+    def R(self) -> np.ndarray:
+        return self._R
+    
+    @property
+    def state_signature(self) -> int:
+        return self._state_signature
+    
+    @property
+    def output_unit(self) -> np.array:
+        return self._output_unit    
+    
+    @property
+    def radian_sel(self) -> np.array:
+        return self._radian_sel
+    
+    @property
+    def under_determined(self) -> bool:
+        return self._under_determined
+    
+    def h(self, x: np.ndarray, u: np.ndarray, *args: List) -> np.ndarray:
+        actual_meas = args[0]
+        if actual_meas is True:
+            qj = args[1][:,[0,1,4]]
+        else:
+            qj = x[:,args[1]]
+        xi = x[:,:self._nx]
+        pi = xi[:,self._get_coordinates]
+        thetai = xi[:,self._get_heading]
+        pj = qj[:,:2]
+        thetaj = qj[:,2]
+        ret_val = np.zeros((x.shape[0], self.nz, 1))
+        ret_val[:,0,:] = self.rangeMeas(pi, pj)
+        ret_val[:,1,:] = self.aoaMeas(pi, thetai, pj)
+        ret_val[:,2,:] = self.aodMeas(pi, pj, thetaj)
+        return ret_val
+        
+    def linearize(self, x: np.ndarray, u: np.ndarray, *args: List ) -> Tuple[np.ndarray, np.ndarray]:
+        return super().linearize(x, u, *args)
+
+    def rangeMeas(self, x: np.ndarray, pj: np.ndarray) -> np.ndarray:
+        return np.linalg.norm(x - pj, axis=1)
+    
+    def aoaMeas(self, pi: np.ndarray, thetai: float, pj: np.ndarray) -> np.ndarray:
+        n, _, _ = pi.shape
+        diff = pj - pi
+        ang = np.arctan2(diff[:,1,None], diff[:,0,None])
+        return np.squeeze(wrappingPi(np.pi + ang, thetai), axis=2)
+    
+    def aodMeas(self, pi: np.ndarray, pj: np.ndarray, thetaj: np.ndarray) -> np.ndarray:
+        n, _, _ = pi.shape
+        diff = pj - pi
+        return np.arctan2(diff[:,1], diff[:,0]) - thetaj
+        
+    
+    def bearingMeas(self, pi: np.ndarray, thetai: float, pj: np.ndarray) -> np.ndarray:
+        n, _, _ = pi.shape
+        diff = pj - pi
+        ang = np.arctan2(diff[:,1,None], diff[:,0,None])
+        AOA_DOA = np.zeros((n, 2, 1))
+        AOA_DOA[:,0,:] = np.squeeze(wrappingPi(np.pi + ang, thetai), axis=2)
+        AOA_DOA[:,1,:] = np.squeeze(ang, axis=2)
+        return AOA_DOA
+
+
 class EgoRange_AOA_DOA(MeasModel):
     def __init__(self, sigma_r: float, sigma_AOA: float, sigma_DOA: float, state_signature: np.ndarray):
         # Store noise info
@@ -1819,19 +1919,22 @@ class EgoRangeBearing(MeasModel):
         lm = args[0]
         x_coord = x[:,self._get_coordinates]
         x_head = x[:,self._get_heading]
-        return np.concatenate((self.rangeMeas(x_coord, lm),self.bearingMeas(x_coord, x_head, lm)),axis=1)
+        ret_val = np.zeros((x.shape[0], self.nz, 1))
+        ret_val[:,0,:] = self.rangeMeas(x_coord, lm)
+        ret_val[:,1,:] = self.aoaMeas(x_coord, x_head, lm)
+        return ret_val
         
     def linearize(self, x: np.ndarray, u: np.ndarray, *args: List ) -> Tuple[np.ndarray, np.ndarray]:
         lm = args[0]
         return super().linearize(x, u, lm)
 
     def rangeMeas(self, x: np.ndarray, lm: np.ndarray) -> np.ndarray:
-        return np.linalg.norm(x - lm, axis=1, keepdims=True)
+        return np.linalg.norm(x - lm, axis=1)
     
-    def bearingMeas(self, x_pos: np.ndarray, x_head: float, lm: np.ndarray) -> np.ndarray:
+    def aoaMeas(self, x_pos: np.ndarray, x_head: float, lm: np.ndarray) -> np.ndarray:
         diff = lm - x_pos
-        return (wrappingPi(np.pi + np.arctan2(diff[:,1,None], diff[:,0,None]), x_head))
-    
+        ang = np.arctan2(diff[:,1,None], diff[:,0,None])
+        return np.squeeze(wrappingPi(np.pi + ang, x_head), axis=2)
     
     
 class EgoRange(MeasModel):
