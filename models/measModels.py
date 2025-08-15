@@ -1726,17 +1726,17 @@ class EgoRange_AOA_DOA_UAV(MeasModel):
     def h(self, x: np.ndarray, u: np.ndarray, *args: List) -> np.ndarray:
         actual_meas = args[0]
         if actual_meas is True:
-            qj = args[1][:,[0,1,4]]
+            xj = args[1]
         else:
-            qj = x[:,args[1]]
+            xj = x[:,args[1]]
         xi = x[:,:self._nx]
         pi = xi[:,self._get_coordinates]
         thetai = xi[:,self._get_heading]
-        pj = qj[:,:2]
-        thetaj = qj[:,2]
+        pj = xj[:,:2]
+        thetaj = xj[:,4]
         ret_val = np.zeros((x.shape[0], self.nz, 1))
         ret_val[:,0,:] = self.rangeMeas(pi, pj)
-        ret_val[:,1,:] = self.aoaMeas(pi, thetai, pj)
+        ret_val[:,1,:] = self.aoaMeas(pi, pj, thetai)
         ret_val[:,2,:] = self.aodMeas(pi, pj, thetaj)
         return ret_val
         
@@ -1746,7 +1746,7 @@ class EgoRange_AOA_DOA_UAV(MeasModel):
     def rangeMeas(self, x: np.ndarray, pj: np.ndarray) -> np.ndarray:
         return np.linalg.norm(x - pj, axis=1)
     
-    def aoaMeas(self, pi: np.ndarray, thetai: float, pj: np.ndarray) -> np.ndarray:
+    def aoaMeas(self, pi: np.ndarray, pj: np.ndarray, thetai: float) -> np.ndarray:
         n, _, _ = pi.shape
         diff = pj - pi
         ang = np.arctan2(diff[:,1,None], diff[:,0,None])
@@ -1829,7 +1829,7 @@ class EgoRange_AOA_DOA(MeasModel):
         x_head = x[:,self._get_heading]
         ret_val = np.zeros((x.shape[0], self.nz, 1))
         ret_val[:,0,:] = self.rangeMeas(x_coord, lm)
-        ret_val[:,1,:] = self.aoaMeas(x_coord, x_head, lm)
+        ret_val[:,1,:] = self.aoaMeas(x_coord, lm, x_head)
         ret_val[:,2,:] = self.aodMeas(x_coord, lm)
         return ret_val
         
@@ -1840,7 +1840,7 @@ class EgoRange_AOA_DOA(MeasModel):
     def rangeMeas(self, x: np.ndarray, lm: np.ndarray) -> np.ndarray:
         return np.linalg.norm(x - lm, axis=1)
     
-    def aoaMeas(self, x_pos: np.ndarray, x_head: float, lm: np.ndarray) -> np.ndarray:
+    def aoaMeas(self, x_pos: np.ndarray, lm: np.ndarray, x_head: float) -> np.ndarray:
         n, _, _ = x_pos.shape
         diff = lm - x_pos
         ang = np.arctan2(diff[:,1,None], diff[:,0,None])
