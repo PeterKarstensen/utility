@@ -35,6 +35,12 @@ TURN_MODEL_HOLONOMIC_STATE_DIM = len(TURN_MODEL_HOLONOMIC_SIGNATURE)
 TURN_MODEL_HOLONOMIC_INPUT_SIGNATURE = np.array(["vx", "vy", "omega"])
 TURN_MODEL_HOLONOMIC_INPUT_DIM = len(TURN_MODEL_HOLONOMIC_INPUT_SIGNATURE)
 TURN_MODEL_HOLONOMIC_STATE_UNIT = np.array(["m", "m", "m_p_s", "m_p_s", "rad", "rad_p_s"], dtype=str)
+### TURNMODELHOLONOMICCONSTANTTURN DEFINES ###
+TURN_MODEL_HOLONOMIC_CONSTANT_TURN_SIGNATURE = np.array(["x", "y", "vx", "vy", "theta"])
+TURN_MODEL_HOLONOMIC_CONSTANT_TURN_STATE_DIM = len(TURN_MODEL_HOLONOMIC_CONSTANT_TURN_SIGNATURE)
+TURN_MODEL_HOLONOMIC_CONSTANT_TURN_INPUT_SIGNATURE = np.array(["vx", "vy"])
+TURN_MODEL_HOLONOMIC_CONSTANT_TURN_INPUT_DIM = len(TURN_MODEL_HOLONOMIC_CONSTANT_TURN_INPUT_SIGNATURE)
+TURN_MODEL_HOLONOMIC_CONSTANT_TURN_STATE_UNIT = np.array(["m", "m", "m_p_s", "m_p_s", "rad"], dtype=str)
 
 ### OUTPUT UNITS ###
 CONSTANT_VELOCITY_2D_STATE_UNIT =  np.array(["m", "m", "m_p_s", "m_p_s"], dtype=str)
@@ -548,6 +554,135 @@ class TurnModelHolonomic(MotionModel):
         return x_out
     
     
+    
+    
+    
+class TurnModelHolonomicConstantTurn(MotionModel):
+    def __init__(self, T: float, Q: np.ndarray):
+        """ Constant polar velocity and turn rate motion model
+            States are [x, y, v, theta, w], [x position, y position, velocity, heading, turn rate]
+
+        Args:
+            T (float): Sampling period
+            sigmaV (float): Noise description on velocity component
+            sigma_Omega (float): Noise description on turn rate component
+        """
+        self._T = T
+        self._nx = 5
+        self._nd = 2
+        self._nu = 2
+        self._G = np.array([[0, 0],
+                            [0, 0],
+                            [T, 0],
+                            [0, T],
+                            [0, 0]])
+        self._Q = Q
+        self._state_signature = TURN_MODEL_HOLONOMIC_CONSTANT_TURN_INPUT_SIGNATURE
+        self._state_unit = TURN_MODEL_HOLONOMIC_CONSTANT_TURN_STATE_UNIT
+        self._rad_sel = self._state_unit == "rad"
+    
+    @property
+    def nx(self):
+        return self._nx
+    
+    @property
+    def nd(self):
+        return self._nd
+    
+    @property
+    def nu(self):
+        return self._nu
+    
+    @property
+    def Q(self):
+        return self._Q
+    
+    @property
+    def T(self) -> float:
+        """ Sampling period
+        """
+        return self._T
+    
+    @property
+    def state_signature(self) -> int:
+        """ Selects states that have radians as unit
+        """
+        return self._state_signature
+    
+    @property
+    def rad_sel(self) -> int:
+        """ Selects states that have radians as unit
+        """
+        return self._rad_sel
+    
+    def linearize(self, x: np.ndarray, u: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        A = self.A(x,u)
+        B = self.B(x,u)
+        F, G = cont2discreteM(A, B, self._T)
+        B_d = B[:,:,self.nu:]
+        B = B[:,:,:self.nu]
+        G_d = G[:,:,self.nu:]
+        G = G[:,:,:self.nu]
+        return A, B, np.array([]), F, G, np.array([])
+    
+    def A(self, x:np.ndarray, u: np.ndarray):
+        n, nx, _ = x.shape
+        F = np.zeros((n, nx, nx))
+        cosx = np.squeeze(np.cos(x[:,4]))
+        sinx = np.squeeze(np.sin(x[:,4]))
+        x2 = np.squeeze(x[:,2])
+        x3 = np.squeeze(x[:,3])
+        # F[:,0,0] = np.ones(n)
+        # F[:,1,1] = np.ones(n)   
+        # F[:,2,2] = np.ones(n)
+        # F[:,3,3] = np.ones(n)
+        # F[:,4,4] = np.ones(n)
+        # F[:,5,5] = np.ones(n)
+        F[:,0,2] =  cosx
+        F[:,0,3] = -sinx
+        F[:,0,4] = -x2*sinx - x3*cosx
+        F[:,1,2] =  sinx
+        F[:,1,3] =  cosx
+        F[:,1,4] =  x2*cosx - x3*sinx
+        return F
+    
+    def B(self, x: np.ndarray, u: np.ndarray):
+        n, nu, _ = u.shape
+        _, nx, _ = x.shape
+        B = np.zeros((n, nx, nu))
+        B[:,2,0] = 1
+        B[:,0,2] = np.cos(u[:,3,0])
+        B[:,1,2] = np.sin(u[:,3,0])
+        B[:,0,3] = -u[:,2,0]*np.sin(u[:,3,0])
+        B[:,1,3] =  u[:,2,0]*np.cos(u[:,3,0])
+        return B
+        
+        
+    def f(self, x: np.ndarray, u: np.array) -> np.array:
+        # x[:2] + T * R(x[3]) @ x[2:4]
+        # x[2:4] + T * u[:2]
+        # x[4] + T * x[4]
+        # x[5] + T * u[3]
+        u = u[:,:self._nu]
+        x4 = x[:,4]
+        R = ROTM2D(x4)
+        x_out = np.zeros(x.shape)
+        x_out[:,:2]  = x[:,:2] + self._T * R @ x[:,2:4]
+        x_out[:,2:4] = x[:,2:4]
+        x_out[:,4]   = x4
+        return x_out + self._G @ u
+    
+    def fContODE(self, x: np.ndarray, u: np.ndarray):
+        d = u[:,self._nu:]
+        u = u[:,:self._nu,]
+        d1 = d[:,1]
+        x4 = x[:,4]
+        R = ROTM2D(x4)
+        x_out = np.zeros(x.shape)
+        x_out[:,:2] =  R @ x[:,2:4]
+        x_out[:,2] = u[:,0]
+        x_out[:,3] = u[:,1]
+        return x_out
     
     
 ### -------------------------------------------------------------------------------------------------------------------------------- ###

@@ -1737,7 +1737,7 @@ class EgoRange_AOA_DOA_UAV(MeasModel):
         ret_val = np.zeros((x.shape[0], self.nz, 1))
         ret_val[:,0,:] = self.rangeMeas(pi, pj)
         ret_val[:,1,:] = self.aoaMeas(pi, pj, thetai)
-        ret_val[:,2,:] = self.aodMeas(pi, pj, thetaj)
+        ret_val[:,2,:] = self.aodMeas(pi, pj, thetaj[:,None,:])
         return ret_val
         
     def linearize(self, x: np.ndarray, u: np.ndarray, *args: List ) -> Tuple[np.ndarray, np.ndarray]:
@@ -1755,7 +1755,7 @@ class EgoRange_AOA_DOA_UAV(MeasModel):
     def aodMeas(self, pi: np.ndarray, pj: np.ndarray, thetaj: np.ndarray) -> np.ndarray:
         n, _, _ = pi.shape
         diff = pj - pi
-        return np.arctan2(diff[:,1], diff[:,0]) - thetaj
+        return np.squeeze(wrappingPi(np.arctan2(diff[:,1,None], diff[:,0,None]), thetaj), axis=2)
         
     
     def bearingMeas(self, pi: np.ndarray, thetai: float, pj: np.ndarray) -> np.ndarray:
