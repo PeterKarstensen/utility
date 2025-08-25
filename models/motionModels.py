@@ -36,11 +36,11 @@ TURN_MODEL_HOLONOMIC_INPUT_SIGNATURE = np.array(["vx", "vy", "omega"])
 TURN_MODEL_HOLONOMIC_INPUT_DIM = len(TURN_MODEL_HOLONOMIC_INPUT_SIGNATURE)
 TURN_MODEL_HOLONOMIC_STATE_UNIT = np.array(["m", "m", "m_p_s", "m_p_s", "rad", "rad_p_s"], dtype=str)
 ### TURNMODELHOLONOMICCONSTANTTURN DEFINES ###
-TURN_MODEL_HOLONOMIC_CONSTANT_TURN_SIGNATURE = np.array(["x", "y", "vx", "vy", "theta"])
-TURN_MODEL_HOLONOMIC_CONSTANT_TURN_STATE_DIM = len(TURN_MODEL_HOLONOMIC_CONSTANT_TURN_SIGNATURE)
-TURN_MODEL_HOLONOMIC_CONSTANT_TURN_INPUT_SIGNATURE = np.array(["vx", "vy"])
-TURN_MODEL_HOLONOMIC_CONSTANT_TURN_INPUT_DIM = len(TURN_MODEL_HOLONOMIC_CONSTANT_TURN_INPUT_SIGNATURE)
-TURN_MODEL_HOLONOMIC_CONSTANT_TURN_STATE_UNIT = np.array(["m", "m", "m_p_s", "m_p_s", "rad"], dtype=str)
+TURN_MODEL_HOLONOMIC_ANGULAR_RATE_SIGNATURE = np.array(["x", "y", "vx", "vy", "theta"])
+TURN_MODEL_HOLONOMIC_ANGULAR_RATE_STATE_DIM = len(TURN_MODEL_HOLONOMIC_ANGULAR_RATE_SIGNATURE)
+TURN_MODEL_HOLONOMIC_ANGULAR_RATE_INPUT_SIGNATURE = np.array(["vx", "vy", "theta"])
+TURN_MODEL_HOLONOMIC_ANGULAR_RATE_INPUT_DIM = len(TURN_MODEL_HOLONOMIC_ANGULAR_RATE_INPUT_SIGNATURE)
+TURN_MODEL_HOLONOMIC_ANGULAR_RATE_STATE_UNIT = np.array(["m", "m", "m_p_s", "m_p_s", "rad"], dtype=str)
 
 ### OUTPUT UNITS ###
 CONSTANT_VELOCITY_2D_STATE_UNIT =  np.array(["m", "m", "m_p_s", "m_p_s"], dtype=str)
@@ -497,18 +497,13 @@ class TurnModelHolonomic(MotionModel):
         sinx = np.squeeze(np.sin(x[:,4]))
         x2 = np.squeeze(x[:,2])
         x3 = np.squeeze(x[:,3])
-        # F[:,0,0] = np.ones(n)
-        # F[:,1,1] = np.ones(n)   
-        # F[:,2,2] = np.ones(n)
-        # F[:,3,3] = np.ones(n)
-        # F[:,4,4] = np.ones(n)
-        # F[:,5,5] = np.ones(n)
         F[:,0,2] =  cosx
         F[:,0,3] = -sinx
         F[:,0,4] = -x2*sinx - x3*cosx
         F[:,1,2] =  sinx
         F[:,1,3] =  cosx
         F[:,1,4] =  x2*cosx - x3*sinx
+        F[:,4,5] = 1
         return F
     
     def B(self, x: np.ndarray, u: np.ndarray):
@@ -516,11 +511,12 @@ class TurnModelHolonomic(MotionModel):
         _, nx, _ = x.shape
         B = np.zeros((n, nx, nu))
         B[:,2,0] = 1
-        B[:,4,1] = 1
-        B[:,0,2] = np.cos(u[:,3,0])
-        B[:,1,2] = np.sin(u[:,3,0])
-        B[:,0,3] = -u[:,2,0]*np.sin(u[:,3,0])
-        B[:,1,3] =  u[:,2,0]*np.cos(u[:,3,0])
+        B[:,3,1] = 1
+        B[:,5,2] = 1
+        B[:,0,3] = np.cos(u[:,4,0])
+        B[:,1,3] = np.sin(u[:,4,0])
+        B[:,0,4] = -u[:,3,0]*np.sin(u[:,4,0])
+        B[:,1,4] =  u[:,3,0]*np.cos(u[:,4,0])
         return B
         
         
@@ -557,7 +553,7 @@ class TurnModelHolonomic(MotionModel):
     
     
     
-class TurnModelHolonomicConstantTurn(MotionModel):
+class TurnModelHolonomicAngularRate(MotionModel):
     def __init__(self, T: float, Q: np.ndarray):
         """ Constant polar velocity and turn rate motion model
             States are [x, y, v, theta, w], [x position, y position, velocity, heading, turn rate]
@@ -570,15 +566,15 @@ class TurnModelHolonomicConstantTurn(MotionModel):
         self._T = T
         self._nx = 5
         self._nd = 2
-        self._nu = 2
-        self._G = np.array([[0, 0],
-                            [0, 0],
-                            [T, 0],
-                            [0, T],
-                            [0, 0]])
+        self._nu = 3
+        self._G = np.array([[0, 0, 0],
+                            [0, 0, 0],
+                            [T, 0, 0],
+                            [0, T, 0],
+                            [0, 0, T]])
         self._Q = Q
-        self._state_signature = TURN_MODEL_HOLONOMIC_CONSTANT_TURN_INPUT_SIGNATURE
-        self._state_unit = TURN_MODEL_HOLONOMIC_CONSTANT_TURN_STATE_UNIT
+        self._state_signature = TURN_MODEL_HOLONOMIC_ANGULAR_RATE_INPUT_SIGNATURE
+        self._state_unit = TURN_MODEL_HOLONOMIC_ANGULAR_RATE_STATE_UNIT
         self._rad_sel = self._state_unit == "rad"
     
     @property
@@ -632,12 +628,6 @@ class TurnModelHolonomicConstantTurn(MotionModel):
         sinx = np.squeeze(np.sin(x[:,4]))
         x2 = np.squeeze(x[:,2])
         x3 = np.squeeze(x[:,3])
-        # F[:,0,0] = np.ones(n)
-        # F[:,1,1] = np.ones(n)   
-        # F[:,2,2] = np.ones(n)
-        # F[:,3,3] = np.ones(n)
-        # F[:,4,4] = np.ones(n)
-        # F[:,5,5] = np.ones(n)
         F[:,0,2] =  cosx
         F[:,0,3] = -sinx
         F[:,0,4] = -x2*sinx - x3*cosx
@@ -651,10 +641,12 @@ class TurnModelHolonomicConstantTurn(MotionModel):
         _, nx, _ = x.shape
         B = np.zeros((n, nx, nu))
         B[:,2,0] = 1
-        B[:,0,2] = np.cos(u[:,3,0])
-        B[:,1,2] = np.sin(u[:,3,0])
-        B[:,0,3] = -u[:,2,0]*np.sin(u[:,3,0])
-        B[:,1,3] =  u[:,2,0]*np.cos(u[:,3,0])
+        B[:,3,1] = 1
+        B[:,4,2] = 1
+        B[:,0,3] = np.cos(u[:,4,0])
+        B[:,1,3] = np.sin(u[:,4,0])
+        B[:,0,4] = -u[:,3,0]*np.sin(u[:,4,0])
+        B[:,1,4] =  u[:,3,0]*np.cos(u[:,4,0])
         return B
         
         
@@ -682,6 +674,7 @@ class TurnModelHolonomicConstantTurn(MotionModel):
         x_out[:,:2] =  R @ x[:,2:4]
         x_out[:,2] = u[:,0]
         x_out[:,3] = u[:,1]
+        x_out[:,4] = u[:,2]
         return x_out
     
     
