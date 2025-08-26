@@ -1728,7 +1728,7 @@ class EgoRange_AOA_DOA_UAV(MeasModel):
         if actual_meas is True:
             xj = args[1]
         else:
-            xj = x[:,args[1]]
+            xj = x[:,self.nx:]
         xi = x[:,:self._nx]
         pi = xi[:,self._get_coordinates]
         thetai = xi[:,self._get_heading]
