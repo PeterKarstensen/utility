@@ -2054,5 +2054,5 @@ class Measurement:
         return Measurement(np.concatenate((self.z, other.z), axis=1), np.append(self.origin, other.origin), np.append(self.measurement_model, other.measurement_model))
         
     def returnByOrigin(self, origins: np.ndarray[str]) -> "Measurement":
-        origin_present = np.in1d(self.origin, origins)
+        origin_present = np.isin(self.origin, origins)
         return Measurement(self.z[:, origin_present], self.origin[origin_present], self.measurement_model[origin_present])

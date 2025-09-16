@@ -317,16 +317,18 @@ class GaussianDensity:
             
             
     @staticmethod
-    def relativeEntropy(s0: GaussianParam, s1: GaussianParam) -> float:
-        s1_P_inv = np.linalg.inv(s1.P)
-        temp = s1.x - s0.x
-        return float(1/2 * (np.trace(s1_P_inv @ s0.P) - s1.nx + temp.T @ s1_P_inv @ temp + \
-                            np.log(np.linalg.det(s1.P)/np.linalg.det(s0.P))))
+    def relativeEntropy(idx: np.ndarray, s0: GaussianParam, s1: GaussianParam, rad_sel: np.ndarray) -> float:
+        s1_P = s1.P[np.ix_(np.arange(s1.n),idx,idx)]
+        s0_P = s0.P[np.ix_(np.arange(s0.n),idx,idx)]
+        s1_P_inv = np.linalg.inv(s1_P)
+        x_diff = subtractState(s1.x[:,idx], s0.x[:,idx], rad_sel)
+        return 1/2 * (np.trace(s1_P_inv @ s0_P, axis1=1, axis2=2) - idx.size + (np.transpose(x_diff, axes=[0,2,1]) @ s1_P_inv @ x_diff).flatten() + \
+                            np.log(np.linalg.det(s1_P)/np.linalg.det(s0_P)))
     
     @staticmethod
-    def relativeEntropySymmetrised(s0: GaussianParam, s1: GaussianParam) -> float:
-        KL12 = GaussianDensity.relativeEntropy(s0, s1)
-        KL21 = GaussianDensity.relativeEntropy(s1, s0)
+    def relativeEntropySymmetrised(idx: np.ndarray, s0: GaussianParam, s1: GaussianParam, rad_sel: np.ndarray) -> float:
+        KL12 = GaussianDensity.relativeEntropy(idx, s0, s1, rad_sel)
+        KL21 = GaussianDensity.relativeEntropy(idx, s1, s0, rad_sel)
         return (KL12 + KL21)/2
     
     @staticmethod
