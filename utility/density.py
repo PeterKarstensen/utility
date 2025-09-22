@@ -332,17 +332,19 @@ class GaussianDensity:
         return (KL12 + KL21)/2
     
     @staticmethod
-    def mahalanobisDistance(nx: int, s0: GaussianParam, s1: GaussianParam, rad_sel: np.ndarray, correct: bool = False) -> float:
+    def mahalanobisDistance(idx: np.ndarray, s0: GaussianParam, s1: GaussianParam, rad_sel: np.ndarray, correct: bool = False) -> float:
         # Handle states with radians as units
+        n_s0 = s0.n
+        n_s1 = s1.n
         if correct:
-            x_diff = subtractState(s0.x[:,:nx], s1.x[:,:nx], rad_sel)
-            temp_P = s0.P[:,:nx,:nx] + s1.P[:,:nx,:nx]
+            x_diff = subtractState(s0.x[:,idx], s1.x[:,idx], rad_sel)
+            temp_P = s0.P[np.ix_(np.arange(n_s0),idx,idx)] + s1.P[np.ix_(np.arange(n_s1),idx,idx)]
             val = (np.transpose(x_diff, axes=(0,2,1)) @ np.linalg.inv(temp_P) @ x_diff).flatten()
             return val, x_diff, temp_P
         else:
-            x_diff = subtractState(s0.x[:,:nx], s1.x[:,:nx], rad_sel)
+            x_diff = subtractState(s0.x[:,idx], s1.x[:,idx], rad_sel)
             # val = (np.transpose(x_diff.T[:,:,None], axes=(0,2,1)) @ (np.linalg.inv(s0.P) @ x_diff.T[:,:,None])).flatten()
-            val = (np.transpose(x_diff, axes=(0,2,1)) @ np.linalg.inv(s0.P[:,:nx,:nx]) @ x_diff).flatten()
+            val = (np.transpose(x_diff, axes=(0,2,1)) @ np.linalg.inv(s0.P[np.ix_(np.arange(n_s0),idx,idx)]) @ x_diff).flatten()
             return val, x_diff, None
 
         
