@@ -2026,12 +2026,7 @@ class Measurement:
     z: np.ndarray[float]
     origin: np.ndarray[str]
     measurement_model: np.ndarray[MeasModel]
-    chi2_ppf: np.ndarray = None
     
-    def __post_init__(self):
-        self.chi2_ppf = np.zeros(self.origin.size)
-        for idx in range(self.origin.size):
-            self.chi2_ppf[idx] = chi2.ppf(TWO_SIGMA, self.measurement_model[idx].nz)
     
     @property
     def size(self):
