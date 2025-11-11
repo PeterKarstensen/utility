@@ -808,12 +808,17 @@ class FloatingPlatformParameters:
     g: float = 9.81
     angle_representation: float = "Euler"
 
+
+
+
+
 class FloatingPlatform(MotionModel):
     
     def __init__(self, Ts: float, sigma_V: np.ndarray, parameters: FloatingPlatformParameters):
         self._T = Ts
         self._sigma_V = sigma_V
         self._par = parameters
+        
         if self._par.angle_representation == "Euler":
             self._nx = FLOATING_PLATFORM_STATE_DIM_EULER
             self._state_signature = FLOATING_PLATFORM_EULER_SIGNATURE
@@ -822,12 +827,12 @@ class FloatingPlatform(MotionModel):
         elif self._par.angle_representation == "Quaternion":
             self._nx = FLOATING_PLATFORM_STATE_DIM_QUATERNION
             self._state_signature = np.array(["vx", "vy", "vz", "wx", "wy", "wz", "x", "y", "z", "q0", "q1", "q2", "q3"])
+            
         self._nu = FLOATING_PLATFORM_INPUT_DIM
-        
         self._I = np.diag([self._par.Ixx, self._par.Iyy, self._par.Izz])
         self._I_inv = np.linalg.inv(self._I)
         self._M_inv = np.diag([1/self._par.m, 1/self._par.m, 1/self._par.m])  
-        self._G = np.array([0, 0, -self._par.m*self._par.g])
+        self._G = np.array([0, 0, -self._par.m*self._par.g])[:,None]
         
     
     @property
@@ -836,17 +841,41 @@ class FloatingPlatform(MotionModel):
         """
         return self._sigma_V
     
+    
     @property
     def nx(self) -> int:
         """ The size of state space
         """
         return self._nx
     
+    
     @property
     def nu(self) -> int:
         """ The input size
         """
         return self._nu
+    
+    
+    @property
+    def nd(self) -> int:
+        """ The disturbance size
+        """
+        return 0
+    
+    
+    @property
+    def state_signature(self) -> np.ndarray:
+        """ The state signature
+        """
+        return self._state_signature
+    
+    
+    @property
+    def rad_sel(self) -> np.ndarray:
+        """ Selects states that have radians as unit
+        """
+        return self._rad_sel
+        
         
     @property
     def T(self) -> float:
@@ -865,16 +894,16 @@ class FloatingPlatform(MotionModel):
         """
         # See state signature above for how velocity (v), bodyframe rotational velocity (w), position (p) and angles (Theta) and
         # quaternions (q) are indexed
-        v = x[0:3]
-        w = x[3:6]
-        p = x[6:9]
-        u1, u2, u3, u4 = u
+        v = x[:,0:3,:]
+        w = x[:,3:6,:]
+        p = x[:,6:9,:]
+        # u1, u2, u3, u4 = u
         # Compute matrices
         FD = -self._par.D*v
-        FB = np.array([0, 0, self._par.k*np.sum(u**2)])
+        FB = np.array([0, 0, self._par.k*np.sum(u**2)])[:,None]
         # First, compute the rotation and rotational transformation matrices, compute the angles based on angle representation
         if self._par.angle_representation == "Euler":
-            Theta = x[9:12]
+            Theta = x[:,9:12,:]
             R = ROTM(Theta)
             T = rotationalVelocityTransformZYX(Theta)
             dangle_dt = np.linalg.inv(T)@w
@@ -886,14 +915,14 @@ class FloatingPlatform(MotionModel):
         # Compute next 
         dp_dt = R@v
         # Compute the mixing matrix
-        Tau = np.array([self._par.L*self._par.k*(u1**2 - u3**2),
-                        self._par.L*self._par.k*(u2**2 - u4**2),
-                        self._par.b*(u1**2 - u2**2 + u3**2 - u4**2)])
+        Tau = np.array([self._par.L*self._par.k*(u[0,0,0]**2 - u[0,2,0]**2),
+                        self._par.L*self._par.k*(u[0,1,0]**2 - u[0,3,0]**2),
+                        self._par.b*(u[0,0,0]**2 - u[0,1,0]**2 + u[0,2,0]**2 - u[0,3,0]**2)])[None,:,None]
         # Compute the prediction of the bodyframe translational and rotational velocity and append the position and angle prediction
         return np.concatenate([self._M_inv @ (np.linalg.inv(R) @ self._G + FD + FB),
-                               self._I_inv @ (Tau - np.cross(w, self._I @ w)),
+                               self._I_inv @ (Tau - np.cross(w.flatten(), (self._I @ w).flatten())[None,:,None]),
                                dp_dt,
-                               dangle_dt])
+                               dangle_dt], axis=1)
         
     def linearize(self, x: np.ndarray, u: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         return super().linearize(x, u)

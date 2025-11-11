@@ -7,7 +7,31 @@ from scipy.spatial import ConvexHull
 from scipy.spatial.distance import pdist, squareform
 from rdp import rdp
 
-def spectralClustering(sim_matrix_upper_tri: np.ndarray, tol: float=0.01, zero: float=1e-10, opt: int=0):
+
+
+def spectralClustering(k: int, sim_matrix_upper_tri: np.ndarray):
+    # Complete the similarity matrix
+    expont_dist = np.triu(np.exp(-sim_matrix_upper_tri**2))
+    sim_matrix = expont_dist + expont_dist.T - 2*np.eye(sim_matrix_upper_tri.shape[0])
+    # Zero entries
+    # sim_matrix[sim_matrix < zero] = 0
+    # Construct the degree matrix
+    deg_matrix = np.diag(np.sum(sim_matrix, axis=1))
+    # Construct the laplacian matrix
+    laplacian = np.eye(sim_matrix.shape[0]) - np.linalg.inv(deg_matrix) @ sim_matrix 
+    # Spectral clustering, first comput the eigenvalues and eigenvectors
+    e, V = np.linalg.eig(laplacian)
+    # Sort the eigenvalues and eigenvectors
+    idx = np.argsort(np.real(e))
+    e = np.real(e[idx])
+    V = np.real(V[:,idx])
+    # Run k-means clustering on the associated eigenvectorss
+    kmeans = KMeans(n_clusters=k).fit(V[:,:k])
+    
+    return kmeans.labels_
+
+
+def spectralClusteringUnknownClusterNum(sim_matrix_upper_tri: np.ndarray, tol: float=0.01, zero: float=1e-10, opt: int=0):
     # Complete the similarity matrix
     sim_matrix = sim_matrix_upper_tri + sim_matrix_upper_tri.T
     # Zero entries

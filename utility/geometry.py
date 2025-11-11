@@ -72,10 +72,10 @@ def rotationalVelocityTransformZYX(angles: np.ndarray[float, float]) -> np.ndarr
     Returns:
         np.ndarray: The transformation matrix
     """
-    tx, ty, _ = angles
-    return np.array([[1,  0,      -sin(ty)        ],
-                       [0,  cos(tx), cos(ty)*sin(tx)],
-                       [0, -sin(tx), cos(ty)*cos(tx)]])
+    tx, ty = angles[0,0,0], angles[0,1,0]
+    return np.array([[1,        0,        -sin(ty)],
+                     [0,  cos(tx), cos(ty)*sin(tx)],
+                     [0, -sin(tx), cos(ty)*cos(tx)]])
     
     
 def ROTMQuaternion(q: np.ndarray) -> np.ndarray:
