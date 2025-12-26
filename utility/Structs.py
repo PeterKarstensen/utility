@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import dataclasses
 from typing import Any, List, Union, Dict, Tuple
 
@@ -16,10 +16,10 @@ PREVIOUS_ORIGIN = "prev_origin"
 
 @dataclass
 class GaussianParam:
-    x: np.ndarray = np.array([])
-    P: np.ndarray = np.array([])
+    x: np.ndarray = field(default_factory=lambda: np.array([]))
+    P: np.ndarray = field(default_factory=lambda: np.array([]))
     P_inv_computed = False
-    P_inv: np.ndarray = np.array([])
+    P_inv: np.ndarray = field(default_factory=lambda: np.array([]))
     P_det_computed = False
     P_det: float = 0
     
