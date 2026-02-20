@@ -562,12 +562,11 @@ class TurnModelHolonomic(MotionModel):
 class TurnModelHolonomicAngularRate(MotionModel):
     def __init__(self, T: float, Q: np.ndarray):
         """ Constant polar velocity and turn rate motion model
-            States are [x, y, v, theta, w], [x position, y position, velocity, heading, turn rate]
+            States are [x, y, v, theta], [x position, y position, velocity, heading]
 
         Args:
             T (float): Sampling period
-            sigmaV (float): Noise description on velocity component
-            sigma_Omega (float): Noise description on turn rate component
+            sigmaV (np.ndarray): Noise description 
         """
         self._T = T
         self._nx = 5
@@ -659,8 +658,7 @@ class TurnModelHolonomicAngularRate(MotionModel):
     def f(self, x: np.ndarray, u: np.array) -> np.array:
         # x[:2] + T * R(x[3]) @ x[2:4]
         # x[2:4] + T * u[:2]
-        # x[4] + T * x[4]
-        # x[5] + T * u[3]
+        # x[4] + T * u[3]
         u = u[:,:self._nu]
         x4 = x[:,4]
         R = ROTM2D(x4)
